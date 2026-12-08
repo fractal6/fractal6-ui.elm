@@ -3338,10 +3338,18 @@ Puedes [Explorar](/explore) las organizaciones públicas o crear tu [Primera Org
   es="Las plantillas de tensión permiten rellenar previamente los formularios de tensión con valores predefinidos."
 
 [tensionTemplatesInfoDoc]
-  en="Templates defined in a circle with the recursive flag enabled are also available in sub-circles."
-  fr="Les modèles définis dans un cercle avec l'option récursive sont également disponibles dans les sous-cercles."
-  it="I modelli definiti in un cerchio con l’opzione ricorsiva attivata sono disponibili anche nei sotto-cerchi."
-  es="Las plantillas definidas en un círculo con la opción recursiva activada también están disponibles en los subcírculos."
+  en="""- Users pick a template when creating a new tension.
+  - Templates from parent circles shared with sub-circles are available here and listed under **Inherited templates**.
+  - To require a template, enable **Only allow template-based tensions** in the **Organisation** settings."""
+  fr="""- Les utilisateurs choisissent un modèle lors de la création d'une nouvelle tension.
+  - Les modèles des cercles parents partagés avec les sous-cercles sont disponibles ici et listés dans **Modèles hérités**.
+  - Pour imposer un modèle, activez **N'autoriser que les tensions basées sur des modèles** dans les paramètres **Organisation**."""
+  it="""- Gli utenti scelgono un modello quando creano una nuova tensione.
+  - I modelli dei cerchi genitori condivisi con i sotto-cerchi sono disponibili qui ed elencati in **Modelli ereditati**.
+  - Per richiedere un modello, attiva **Consenti solo tensioni basate su modelli** nelle impostazioni **Organizzazione**."""
+  es="""- Los usuarios eligen una plantilla al crear una nueva tensión.
+  - Las plantillas de los círculos padres compartidas con los subcírculos están disponibles aquí y listadas en **Plantillas heredadas**.
+  - Para exigir una plantilla, activa **Permitir solo tensiones basadas en plantillas** en los ajustes de **Organización**."""
 
 [templateDeleteInfoHeader]
   en="This will remove the template from this circle."
@@ -3356,10 +3364,10 @@ Puedes [Explorar](/explore) las organizaciones públicas o crear tu [Primera Org
   es="¿Seguro que quieres eliminar "
 
 [isRecursive]
-  en="Recursive"
-  fr="Récursif"
-  it="Ricorsivo"
-  es="Recursivo"
+  en="Share with sub-circles"
+  fr="Partager avec les sous-cercles"
+  it="Condividi con i sotto-cerchi"
+  es="Compartir con los subcírculos"
 
 [isRecursiveHelp]
   en="When enabled, this template is also available in sub-circles."
@@ -3404,10 +3412,10 @@ Puedes [Explorar](/explore) las organizaciones públicas o crear tu [Primera Org
   es="Mostrar las tensiones fijadas de los subcírculos"
 
 [isPinnedTensionfetchRecursivelyHelp]
-  en="When enabled, the pinned tensions panel of any circle also shows tensions pinned in its descendant circles."
+  en="When enabled, the pinned tensions panel of any circle also shows tensions pinned in its sub-circles."
   fr="Lorsqu'activé, le panneau des tensions épinglées d'un cercle affiche également les tensions épinglées dans ses sous-cercles."
-  it="Se attivato, il pannello delle tensioni fissate di un cerchio mostra anche le tensioni fissate nei suoi cerchi discendenti."
-  es="Si se activa, el panel de tensiones fijadas de un círculo también muestra las tensiones fijadas en sus círculos descendientes."
+  it="Se attivato, il pannello delle tensioni fissate di un cerchio mostra anche le tensioni fissate nei suoi sotto-cerchi."
+  es="Si se activa, el panel de tensiones fijadas de un círculo también muestra las tensiones fijadas en sus subcírculos."
 
 [morePinnedNotShown]
   en="More pinned tensions exist but are not shown."
@@ -3482,10 +3490,14 @@ Puedes [Explorar](/explore) las organizaciones públicas o crear tu [Primera Org
   es="Las plantillas de proyecto permiten rellenar previamente las columnas del proyecto con valores predefinidos."
 
 [projectTemplatesInfoDoc]
-  en="Templates defined in a circle with the recursive flag enabled are also available in sub-circles."
-  fr="Les modèles définis dans un cercle avec l'option récursive sont également disponibles dans les sous-cercles."
-  it="I modelli definiti in un cerchio con l’opzione ricorsiva attivata sono disponibili anche nei sotto-cerchi."
-  es="Las plantillas definidas en un círculo con la opción recursiva activada también están disponibles en los subcírculos."
+  en="""- Users pick a template from the columns dropdown when creating a new project (**Simple Kanban** by default).
+  - Templates from parent circles shared with sub-circles are available here and listed under **Inherited templates**."""
+  fr="""- Les utilisateurs choisissent un modèle dans le menu des colonnes lors de la création d'un nouveau projet (**Kanban simple** par défaut).
+  - Les modèles des cercles parents partagés avec les sous-cercles sont disponibles ici et listés dans **Modèles hérités**."""
+  it="""- Gli utenti scelgono un modello dal menu delle colonne quando creano un nuovo progetto (**Kanban semplice** per impostazione predefinita).
+  - I modelli dei cerchi genitori condivisi con i sotto-cerchi sono disponibili qui ed elencati in **Modelli ereditati**."""
+  es="""- Los usuarios eligen una plantilla en el menú de columnas al crear un nuevo proyecto (**Kanban simple** por defecto).
+  - Las plantillas de los círculos padres compartidas con los subcírculos están disponibles aquí y listadas en **Plantillas heredadas**."""
 
 [columns]
   en="Columns"
@@ -4901,10 +4913,10 @@ El tipo Alerta o Anuncio de una {{_tension_}} solo puede definirse al crear una 
   es="Notifica a los roles del círculo destinatario."
 
 [alertNotif]
-  en="Notifies all the members behind the targeted circle recursively."
-  fr="Notifie tous les membres derrière le cercle ciblé recursivement."
-  it="Notifica ricorsivamente tutti i membri sotto il cerchio destinatario."
-  es="Notifica recursivamente a todos los miembros bajo el círculo destinatario."
+  en="Notifies all the members of the targeted circle and its sub-circles."
+  fr="Notifie tous les membres du cercle ciblé et de ses sous-cercles."
+  it="Notifica tutti i membri del cerchio destinatario e dei suoi sotto-cerchi."
+  es="Notifica a todos los miembros del círculo destinatario y de sus subcírculos."
 
 [announcementHint]
   en="For announcement, external communication."
@@ -4919,10 +4931,10 @@ El tipo Alerta o Anuncio de una {{_tension_}} solo puede definirse al crear una 
   es="Notifica a todos los usuarios que siguen esta organización."
 
 [visibilityInfoHeader]
-  en="The change will apply on the current circle and its roles, but not recursively to the sub-circles."
-  fr="La modification s’appliquera au cercle actuel et à ses rôles, mais non de manière récursive aux sous-cercles."
-  it="La modifica si applicherà al cerchio attuale e ai suoi ruoli, ma non in modo ricorsivo ai sotto-cerchi."
-  es="El cambio se aplicará al círculo actual y a sus roles, pero no de forma recursiva a los subcírculos."
+  en="The change will apply to the current circle and its roles, but not to its sub-circles."
+  fr="La modification s’appliquera au cercle actuel et à ses rôles, mais pas à ses sous-cercles."
+  it="La modifica si applicherà al cerchio attuale e ai suoi ruoli, ma non ai suoi sotto-cerchi."
+  es="El cambio se aplicará al círculo actual y a sus roles, pero no a sus subcírculos."
 
 [visibilityPublic]
   en="The entire world can see it."
