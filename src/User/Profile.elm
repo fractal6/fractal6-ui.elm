@@ -27,11 +27,11 @@ import Browser.Navigation as Nav
 import Components.AuthModal as AuthModal
 import Components.SearchBar exposing (viewSearchField)
 import Form.Help as Help
-import Fractale.Codecs exposing (FractalBaseRoute(..), getRoles, getRootids)
 import Fractale.Error exposing (viewGqlErrors)
 import Fractale.Form exposing (..)
 import Fractale.Graph exposing (..)
 import Fractale.HotUpdate exposing (..)
+import Fractale.Routing exposing (FractalBaseRoute(..))
 import Fractale.User exposing (..)
 import Fractale.View exposing (mediaOrga, viewProfileC)
 import Generated.Route as Route exposing (toHref)

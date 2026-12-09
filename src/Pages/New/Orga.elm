@@ -30,9 +30,10 @@ import File exposing (File)
 import File.Select as Select
 import Form exposing (isLoginSendable, isPostSendable)
 import Form.Help as Help
-import Fractale.Codecs exposing (FractalBaseRoute(..), nameidEncoder, toLink)
 import Fractale.Error exposing (viewHttpErrors)
 import Fractale.Form exposing (OrgaForm)
+import Fractale.Nameid exposing (nameidEncoder)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Fractale.User exposing (UserState(..), uctxFromUser)
 import Fractale.View exposing (helperButton, viewUrlForm, visibility2descr, visibility2extra, visibility2icon)
 import Generated.Route as Route exposing (Route, toHref)

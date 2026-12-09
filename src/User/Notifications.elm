@@ -27,9 +27,10 @@ import Browser.Navigation as Nav
 import Components.AuthModal as AuthModal
 import Dict exposing (Dict)
 import Form.Help as Help
-import Fractale.Codecs exposing (FractalBaseRoute(..), focusFromNameid, nid2rootid, toLink)
 import Fractale.Error exposing (viewGqlErrors)
 import Fractale.Event exposing (contractEventToText, contractToJonction, contractToLink, contractTypeToText, eventToIcon, eventToLink, eventTypeToText, viewContractMedia, viewEventMedia, viewNotifMedia)
+import Fractale.Nameid exposing (nid2rootid)
+import Fractale.Routing exposing (FractalBaseRoute(..), focusFromNameid, toLink)
 import Fractale.User exposing (UserState(..), uctxFromUser)
 import Fractale.View exposing (counter, mediaTension, viewGoBack, viewOrga)
 import Generated.Route as Route exposing (toHref)

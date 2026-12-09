@@ -4,9 +4,10 @@ import Components.ActionPanel as ActionPanel
 import Components.TreeMenu as TreeMenu
 import Dict
 import Expect
-import Fractale.Codecs exposing (FractalBaseRoute(..), focusFromNameid, nid2eid, nodeIdCodec)
 import Fractale.Graph exposing (isFreshOrga, withDescendants)
 import Fractale.HotUpdate exposing (hotNodeMove)
+import Fractale.Nameid exposing (nid2eid, nodeIdCodec)
+import Fractale.Routing exposing (FractalBaseRoute(..), focusFromNameid)
 import Fractale.User exposing (UserState(..))
 import Html
 import Json.Decode as JD

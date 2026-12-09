@@ -1,7 +1,7 @@
 module Elm.GovernanceStateTest exposing (..)
 
 import Expect
-import Fractale.Codecs exposing (getTensionNode)
+import Fractale.Graph exposing (getTensionNode)
 import ModelSchema exposing (NodeLifecycle(..))
 import Schema.Enum.NodeType as NodeType
 import Test exposing (Test, describe, test)

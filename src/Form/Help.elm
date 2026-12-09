@@ -29,9 +29,9 @@ import Components.Out as O exposing (noOut, out0, out2)
 import Dict
 import Form exposing (isPostSendable)
 import Form.NewTension as NT
-import Fractale.Codecs exposing (nid2rootid)
 import Fractale.Error exposing (viewGqlErrors, viewHttpErrors)
 import Fractale.Form exposing (Ev)
+import Fractale.Nameid exposing (nid2rootid)
 import Fractale.User exposing (UserState(..))
 import Generated.Route as Route exposing (toHref)
 import Html exposing (Html, a, br, button, div, h2, header, i, input, label, li, nav, p, section, span, text, textarea, ul)

@@ -27,10 +27,10 @@ import Components.ModalConfirm as ModalConfirm exposing (ModalConfirm, TextMessa
 import Components.Out as O exposing (noOut, out0, out2)
 import Dict
 import Form exposing (isPostEmpty)
-import Fractale.Codecs exposing (contractIdCodec, nid2eor, nid2rootid)
 import Fractale.Error exposing (viewGqlErrors)
 import Fractale.Event exposing (contractEventToText, contractTypeToText)
 import Fractale.Form exposing (ContractForm, initContractForm)
+import Fractale.Nameid exposing (contractIdCodec, nid2eor, nid2rootid)
 import Fractale.User exposing (UserState(..))
 import Fractale.View exposing (viewTensionArrow)
 import Generated.Route as Route exposing (toHref)

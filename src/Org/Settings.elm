@@ -41,12 +41,13 @@ import Dict
 import File exposing (File)
 import Form.Help as Help
 import Form.NewTension as NTF
-import Fractale.Codecs exposing (Flags_, FractalBaseRoute(..), NodeFocus, focusFromNameid, focusState, getCoordoRoles, isOwner, nameidFromFlags, nearestCircleid, nid2rootid, toLink)
 import Fractale.Error exposing (viewGqlErrors, viewHttpErrors)
 import Fractale.Form exposing (..)
 import Fractale.Graph exposing (..)
 import Fractale.HotUpdate exposing (..)
-import Fractale.User exposing (..)
+import Fractale.Nameid exposing (nearestCircleid, nid2rootid)
+import Fractale.Routing exposing (Flags_, FractalBaseRoute(..), NodeFocus, focusFromNameid, focusState, nameidFromFlags, toLink)
+import Fractale.User exposing (UserState(..), getCoordoRoles, isOwner)
 import Fractale.View exposing (helperButton, tensionIcon2, tensionIcon3, viewAvatarEdit, viewGoRoot, viewOrga, viewRoleExt, viewTensionTypePicker)
 import Generated.Route as Route exposing (toHref)
 import Global exposing (Msg(..))

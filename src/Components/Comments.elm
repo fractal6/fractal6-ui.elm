@@ -56,10 +56,10 @@ import Components.TensionPicker as TensionPicker
 import Components.UserInput as UserInput
 import Dict
 import Form exposing (isPostSendable)
-import Fractale.Codecs exposing (getTensionNode)
 import Fractale.Error exposing (viewGqlErrors)
 import Fractale.Event exposing (viewEvent)
 import Fractale.Form exposing (CommentPatchForm, Ev, InputViewMode(..), TensionForm, eventFromForm, initCommentPatchForm, initTensionForm)
+import Fractale.Graph exposing (getTensionNode)
 import Fractale.HotUpdate exposing (pushCommentReaction, removeCommentReaction)
 import Fractale.User exposing (UserState(..), uctxFromUser)
 import Fractale.View exposing (statusColorReverse, viewTensionDateAndUserC, viewUpdated, viewUser0, viewUser2)

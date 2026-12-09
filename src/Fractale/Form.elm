@@ -65,7 +65,8 @@ module Fractale.Form exposing
     )
 
 import Dict
-import Fractale.Codecs exposing (contractIdCodec, memberIdCodec, nid2rootid, nodeFromFragment, voteIdCodec)
+import Fractale.Graph exposing (nodeFromFragment)
+import Fractale.Nameid exposing (contractIdCodec, memberIdCodec, nid2rootid, voteIdCodec)
 import Fractale.User exposing (UserState(..), uctxFromUser)
 import Maybe exposing (withDefault)
 import ModelSchema exposing (..)

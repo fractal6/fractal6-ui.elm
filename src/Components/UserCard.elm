@@ -26,7 +26,8 @@ module Components.UserCard exposing (Msg, State, init, subscriptions, update, vi
 
 import Assets as A
 import Dict exposing (Dict)
-import Fractale.Codecs exposing (FractalBaseRoute(..), getOrgaRoles, toLink)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
+import Fractale.User exposing (getOrgaRoles)
 import Fractale.View exposing (getAvatar2, role2icon)
 import Html exposing (Html, a, div, p, text)
 import Html.Attributes exposing (attribute, class, href, id, title)

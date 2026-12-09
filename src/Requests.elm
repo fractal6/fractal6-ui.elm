@@ -25,7 +25,7 @@ import Bytes exposing (Bytes)
 import Codecs exposing (QuickDoc, emitterOrReceiverDecoder, labelDecoder, nodeIdDecoder, projectDecoder, projectTemplateLiteDecoder, quickDocDecoder, roleDecoder, tensionTemplateLiteDecoder, userCtxDecoder, userDecoder)
 import Dict exposing (Dict)
 import File exposing (File)
-import Fractale.Codecs exposing (nid2rootid)
+import Fractale.Nameid exposing (nid2rootid)
 import Http exposing (expectWhatever)
 import Image exposing (Image)
 import Json.Decode as JD

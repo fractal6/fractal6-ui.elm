@@ -26,9 +26,10 @@ import Auth exposing (ErrState(..), parseErr)
 import Browser.Events as Events
 import Components.Out as O exposing (noOut, out0, out1)
 import Dict
-import Fractale.Codecs exposing (FractalBaseRoute(..), nid2rootid, toLink)
 import Fractale.Error exposing (viewGqlErrors)
 import Fractale.Form exposing (ProjectPanelForm, initProjectPanelForm)
+import Fractale.Nameid exposing (nid2rootid)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Fractale.User exposing (UserState(..))
 import Fractale.View exposing (viewCircleSimple)
 import Html exposing (Html, a, div, i, input, nav, p, span, text)

@@ -44,10 +44,11 @@ import File.Download as Download
 import Form.Help as Help
 import Form.NewTension as NTF
 import Fractale.Board as BB exposing (viewBoard)
-import Fractale.Codecs exposing (Flags_, FractalBaseRoute(..), NodeFocus, focusFromNameid, focusState, isRole, nameidFromFlags, toLink)
 import Fractale.Error exposing (viewGqlErrors, viewHttpErrors)
 import Fractale.Graph exposing (getPath, isPinnedRecursivelyOn, isRootArchivedOn, mergePinnedTensions)
 import Fractale.HotUpdate exposing (hotTensionPush, hotTensionPush2)
+import Fractale.Nameid exposing (isRole)
+import Fractale.Routing exposing (Flags_, FractalBaseRoute(..), NodeFocus, focusFromNameid, focusState, nameidFromFlags, toLink)
 import Fractale.User exposing (freshSessionOnOrgaSwitch)
 import Fractale.View exposing (mediaTension, statusColor, tensionIcon3, tensionStatus2str, tensionType2str, viewGoRoot, viewPinnedTensions, viewUserFull)
 import Generated.Route exposing (Route(..), toHref)

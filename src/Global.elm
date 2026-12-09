@@ -40,10 +40,10 @@ import Components.Navbar as Navbar
 import Components.UserCard as UserCard
 import Dict
 import Footbar
-import Fractale.Codecs exposing (FractalBaseRoute(..), NodeFocus, toLink, urlToFractalRoute)
 import Fractale.Error exposing (viewGqlErrorsLight)
 import Fractale.Form exposing (OrgaForm)
 import Fractale.Graph exposing (countOpenTensions, getNode, treeMatchesFocus)
+import Fractale.Routing exposing (FractalBaseRoute(..), NodeFocus, toLink, urlToFractalRoute)
 import Fractale.User exposing (UserState(..), uctxFromUser)
 import Generated.Route as Route exposing (Route)
 import Html exposing (Html, a, button, div, p, text)

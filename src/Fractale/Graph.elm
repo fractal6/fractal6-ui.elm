@@ -31,13 +31,16 @@ module Fractale.Graph exposing
     , getParents
     , getPath
     , getPathWithChildren
+    , getTensionNode
     , isFreshOrga
     , isPinnedRecursivelyOn
     , isRootArchivedOn
     , localGraphFromOrga
     , maxPinnedTensions
     , mergePinnedTensions
+    , nodeFromFragment
     , nodeFromTension
+    , nodeFromTensionHead
     , sortNode
     , tidFromPath
     , treeMatchesFocus
@@ -46,11 +49,14 @@ module Fractale.Graph exposing
 
 import Dict
 import Dict.Extra as DE
-import Fractale.Codecs exposing (nearestCircleid, nid2rootid)
+import Fractale.Nameid exposing (nearestCircleid, nid2rootid, nodeIdCodec)
 import List.Extra as LE
 import Loading exposing (GqlData, RequestResult(..), withDefaultData, withMaybeData, withMaybeMapData)
 import Maybe exposing (withDefault)
 import ModelSchema exposing (..)
+import Schema.Enum.NodeMode as NodeMode
+import Schema.Enum.NodeType as NodeType
+import Schema.Enum.NodeVisibility as NodeVisibility
 import Schema.Enum.RoleType as RoleType
 import Utils.Maybe exposing (mor)
 
@@ -261,6 +267,61 @@ nodeFromTension t =
         |> Maybe.map .node
         |> withDefault Nothing
         |> withDefault (initNodeFragment Nothing)
+
+
+getTensionNode : { t | governed_node : Maybe GovernedNode, draft_node_type : Maybe NodeType.NodeType } -> Maybe TensionNode
+getTensionNode tension =
+    case tension.governed_node of
+        Just node ->
+            Just
+                { type_ = node.type_
+                , lifecycle =
+                    if node.isArchived || node.isRootArchived == Just True then
+                        Archived
+
+                    else
+                        Active
+                }
+
+        Nothing ->
+            Maybe.map (\type_ -> { type_ = type_, lifecycle = Draft }) tension.draft_node_type
+
+
+nodeFromFragment : String -> NodeFragment -> Node
+nodeFromFragment parentid f =
+    { name = withDefault "" f.name
+    , nameid = nodeIdCodec parentid (withDefault "" f.nameid) (withDefault NodeType.Circle f.type_)
+    , parent = Nothing
+    , type_ = withDefault NodeType.Circle f.type_
+    , role_type = f.role_type
+    , color = f.color
+    , visibility = withDefault NodeVisibility.Private f.visibility
+    , mode = withDefault NodeMode.Coordinated f.mode
+    , source = Nothing
+    , userCanJoin = Nothing
+    , isRootArchived = Nothing
+    , avatar = Nothing
+    , first_link = Maybe.map (\fs -> { username = fs, name = Nothing, avatar = Nothing }) f.first_link
+    , n_open_tensions = 0
+    , n_open_contracts = 0
+    }
+
+
+{-| Node identity of a governance tension: the governed Node is authoritative once published,
+otherwise fall back to the draft fragment resolved against the receiver.
+-}
+nodeFromTensionHead : { t | receiver : EmitterOrReceiver, governed_node : Maybe GovernedNode } -> NodeFragment -> Node
+nodeFromTensionHead t f =
+    let
+        node =
+            nodeFromFragment t.receiver.nameid f
+    in
+    case t.governed_node of
+        Just g ->
+            { node | nameid = g.nameid, type_ = g.type_ }
+
+        Nothing ->
+            node
 
 
 tidFromPath : GqlData LocalGraph -> Maybe String

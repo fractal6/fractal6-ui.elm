@@ -23,9 +23,10 @@ module Components.HelperBar exposing (Msg(..), State, init, subscriptions, updat
 
 import Assets as A
 import Components.Out as O exposing (noOut, out0, out1)
-import Fractale.Codecs exposing (FractalBaseRoute(..), NodeFocus, getOrgaRoles, isPending, isProjectBaseUri, isTensionBaseUri, nearestCircleid, nid2rootid, nid2type, toLink)
 import Fractale.Graph exposing (getParent)
-import Fractale.User exposing (UserState(..))
+import Fractale.Nameid exposing (nearestCircleid, nid2rootid, nid2type)
+import Fractale.Routing exposing (FractalBaseRoute(..), NodeFocus, isProjectBaseUri, isTensionBaseUri, toLink)
+import Fractale.User exposing (UserState(..), getOrgaRoles, isPending)
 import Fractale.View exposing (counter, getAvatarOrga, viewRole, visibility2icon)
 import Generated.Route as Route exposing (toHref)
 import Html exposing (Html, a, div, i, li, nav, p, span, text, ul)

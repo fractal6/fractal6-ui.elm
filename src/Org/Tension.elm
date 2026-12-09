@@ -42,11 +42,12 @@ import Components.UserSearchPanel as UserSearchPanel exposing (viewUsers)
 import Dict
 import Form.Help as Help
 import Form.NewTension as NTF
-import Fractale.Codecs exposing (FocusState, FractalBaseRoute(..), NodeFocus, eor2ur, focusFromNameid, focusFromPath, focusState, getOrgaRoles, getTensionNode, id3Changed, nid2rootid, nodeFromTensionHead, toLink)
 import Fractale.Error exposing (viewGqlErrors, viewJoinForCommentNeeded, viewMaybeErrors)
 import Fractale.Form exposing (..)
 import Fractale.Graph exposing (..)
 import Fractale.HotUpdate exposing (..)
+import Fractale.Nameid exposing (nid2rootid)
+import Fractale.Routing exposing (FocusState, FractalBaseRoute(..), NodeFocus, focusFromNameid, focusFromPath, focusState, id3Changed, toLink)
 import Fractale.User exposing (..)
 import Fractale.View exposing (statusColor, tensionIcon2, tensionStatus2str, viewCircleTarget, viewNodeDescr, viewNodeRefShort, viewRole, viewRoleExt, viewTensionDateAndUser, viewUserFull, viewUsernameLink)
 import Generated.Route as Route exposing (Route(..), toHref)

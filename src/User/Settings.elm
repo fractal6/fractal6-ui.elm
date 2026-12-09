@@ -31,11 +31,11 @@ import Dict
 import File exposing (File)
 import Form exposing (getd, isPostSendable, isPostSendableOr)
 import Form.Help as Help
-import Fractale.Codecs exposing (FractalBaseRoute(..), toLink)
 import Fractale.Error exposing (viewGqlErrors, viewHttpErrors)
 import Fractale.Form exposing (..)
 import Fractale.Graph exposing (..)
 import Fractale.HotUpdate exposing (..)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Fractale.User exposing (..)
 import Fractale.View exposing (getAvatar2, lang2str, viewAvatarEdit, viewProfileC, viewGoBack)
 import Generated.Route as Route exposing (toHref)

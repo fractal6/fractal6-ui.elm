@@ -30,10 +30,10 @@ import Components.Out as O exposing (noOut, out0, out1, out2)
 import Components.UserInput as UserInput
 import Dict
 import Form exposing (isPostEmpty)
-import Fractale.Codecs exposing (isMember, isPending, nid2rootid)
 import Fractale.Error exposing (viewAuthNeeded, viewGqlErrors)
 import Fractale.Form exposing (ActionForm, Ev, form2cid, initActionForm, makeCandidateContractForm)
-import Fractale.User exposing (UserState(..), uctxFromUser)
+import Fractale.Nameid exposing (nid2rootid)
+import Fractale.User exposing (UserState(..), isMember, isPending, uctxFromUser)
 import Generated.Route as Route exposing (toHref)
 import Html exposing (Html, a, button, div, i, p, span, strong, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, href, id, target)

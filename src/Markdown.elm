@@ -21,7 +21,7 @@
 
 module Markdown exposing (escapeAmpersandsInHtmlBlocks, frac6Parser, parseMarkdown, processOutsideCodeBlocks, renderMarkdown, setMdCheckbox)
 
-import Fractale.Codecs exposing (FractalBaseRoute(..), toLink)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Generated.Route as Route exposing (toHref)
 import Html exposing (Html, a, details, div, i, img, input, label, li, ol, span, summary, table, text, u, ul)
 import Html.Attributes as Attr exposing (alt, attribute, checked, class, disabled, href, rel, src, target, title, type_)

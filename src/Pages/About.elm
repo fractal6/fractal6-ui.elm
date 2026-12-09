@@ -24,7 +24,7 @@ module Pages.About exposing (Flags, Model, Msg, init, page, subscriptions, updat
 import Assets as A
 import Browser.Navigation as Nav
 import Form.Help as Help
-import Fractale.Codecs exposing (FractalBaseRoute(..), toLink)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Fractale.User exposing (UserState(..))
 import Global exposing (Msg(..))
 import Html exposing (Html, dd, div, dl, dt, figcaption, figure, h1, h2, hr, i, iframe, img, nav, strong, text, textarea)

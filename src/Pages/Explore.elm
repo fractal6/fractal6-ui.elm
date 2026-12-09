@@ -29,8 +29,8 @@ import Components.AuthModal as AuthModal
 import Dict exposing (Dict)
 import Form exposing (isPostSendable)
 import Form.Help as Help
-import Fractale.Codecs exposing (FractalBaseRoute(..), toLink)
 import Fractale.Error exposing (viewAuthNeeded, viewGqlErrors, viewHttpErrors)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Fractale.View exposing (mediaOrga)
 import Global exposing (Msg(..))
 import Html exposing (Html, a, br, button, div, h1, h2, hr, i, input, li, nav, p, span, text, textarea, ul)

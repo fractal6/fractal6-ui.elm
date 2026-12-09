@@ -56,7 +56,7 @@ split diff against the previous revision. Revision deletion (via a
 ## Where things live
 
 - `src/ModelSchema.elm` — `GovernedNode`, `NodeLifecycle`, `TensionNode` types.
-- `src/Fractale/Codecs.elm` — derivation helpers (`getTensionNode`, `nodeFromTensionHead`).
+- `src/Fractale/Graph.elm` — derivation helpers (`getTensionNode`, `nodeFromTensionHead`).
 - `src/Query/QueryTension.elm` — GraphQL selections; `src/Requests.elm` — REST decoders.
 - `src/Org/Tension.elm` — patches local state from mutation responses.
 - Consumers: `Fractale/View.elm` and `Components/Board.elm` (icons, archived badge),

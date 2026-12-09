@@ -22,8 +22,8 @@
 module Query.PatchContract exposing (pushContractComment, sendVote)
 
 import Dict
-import Fractale.Codecs exposing (memberIdCodec)
 import Fractale.Form exposing (CommentPatchForm)
+import Fractale.Nameid exposing (memberIdCodec)
 import GqlClient exposing (..)
 import Graphql.OptionalArgument as OptionalArgument exposing (OptionalArgument(..))
 import Graphql.SelectionSet as SelectionSet exposing (SelectionSet)

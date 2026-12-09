@@ -31,8 +31,9 @@ module Auth exposing
     )
 
 import Dict
-import Fractale.Codecs exposing (getCircleRoles, getCoordoRoles, getOrgaRoles, isOwner, nearestCircleid, nid2rootid)
 import Fractale.Graph exposing (getChildren)
+import Fractale.Nameid exposing (nearestCircleid, nid2rootid)
+import Fractale.User exposing (getCircleRoles, getCoordoRoles, getOrgaRoles, isOwner)
 import Json.Decode as JD
 import Loading exposing (GqlData, RequestResult(..), RestData, errorsDecoder, toErrorData, withMaybeData)
 import Maybe exposing (withDefault)

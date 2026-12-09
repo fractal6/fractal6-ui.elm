@@ -39,8 +39,8 @@ module Query.PatchNode exposing
 
 import Codecs exposing (encodeColumnsJson)
 import Dict
-import Fractale.Codecs exposing (nid2rootid)
 import Fractale.Form exposing (ArtefactNodeForm, ProjectForm, ProjectTemplateForm, TensionTemplateForm)
+import Fractale.Nameid exposing (nid2rootid)
 import GqlClient exposing (..)
 import Graphql.OptionalArgument as OptionalArgument exposing (OptionalArgument(..), fromMaybe)
 import Graphql.SelectionSet as SelectionSet

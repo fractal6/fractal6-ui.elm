@@ -36,11 +36,12 @@ import Components.UserInput as UserInput
 import Components.UserSearchPanel as UserSearchPanel
 import Dict
 import Form exposing (isPostEmpty, isPostSendable, isUsersSendable)
-import Fractale.Codecs exposing (FractalBaseRoute(..), getOrgaRoles, nearestCircleid, nid2rootid, nid2type, nodeIdCodec, toLink, ur2eor)
 import Fractale.Error exposing (viewAuthNeeded, viewGqlErrors, viewJoinForTensionNeeded)
 import Fractale.Form exposing (Ev, FormText, InputViewMode(..), TensionForm, initFormText, isSelfContract, makeCandidateContractForm, tensionToActionForm)
 import Fractale.Graph exposing (getPath, getPathWithChildren, localGraphFromOrga)
-import Fractale.User exposing (UserState(..))
+import Fractale.Nameid exposing (nearestCircleid, nid2rootid, nid2type, nodeIdCodec)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
+import Fractale.User exposing (UserState(..), getOrgaRoles, ur2eor)
 import Fractale.View exposing (tensionIcon2, tensionType2descr, tensionType2notif, tensionTypeColor, viewRoleExt, visibility2descr)
 import Generated.Route as Route exposing (toHref)
 import Global exposing (Msg(..))

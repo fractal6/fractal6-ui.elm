@@ -36,11 +36,12 @@ import Components.TreeMenu as TreeMenu
 import Dict
 import Form.Help as Help
 import Form.NewTension as NTF
-import Fractale.Codecs exposing (Flags_, FractalBaseRoute(..), NodeFocus, contractIdCodec, focusFromNameid, focusState, isOwner, nameidFromFlags, nearestCircleid, nid2rootid, toLink)
 import Fractale.Error exposing (viewGqlErrors)
 import Fractale.Form exposing (..)
 import Fractale.Graph exposing (..)
 import Fractale.HotUpdate exposing (..)
+import Fractale.Nameid exposing (contractIdCodec, nearestCircleid, nid2rootid)
+import Fractale.Routing exposing (Flags_, FractalBaseRoute(..), NodeFocus, focusFromNameid, focusState, nameidFromFlags, toLink)
 import Fractale.User exposing (..)
 import Fractale.View exposing (role2icon, viewGoRoot, viewRole, viewUserFull)
 import Generated.Route as Route exposing (toHref)

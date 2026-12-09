@@ -26,8 +26,8 @@ import Browser.Navigation as Nav
 import Components.AuthModal exposing (UserAuthForm)
 import Dict
 import Form exposing (isLoginSendable, isSignupSendable)
-import Fractale.Codecs exposing (FractalBaseRoute(..), toLink)
 import Fractale.Error exposing (viewHttpErrors)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Fractale.User exposing (UserState(..))
 import Generated.Route as Route exposing (fromUrl, toHref)
 import Global exposing (Msg(..))

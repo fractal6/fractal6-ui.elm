@@ -27,9 +27,9 @@ import Browser.Events as Events
 import Codecs exposing (labelDecoder)
 import Components.Out as O exposing (noOut, out0, out1, out2)
 import Dict
-import Fractale.Codecs exposing (FractalBaseRoute(..), toLink)
 import Fractale.Error exposing (viewGqlErrors)
 import Fractale.Form exposing (Ev, LabelForm, encodeLabel, initLabelForm)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Fractale.User exposing (UserState(..))
 import Html exposing (Html, a, div, i, input, label, nav, p, span, text)
 import Html.Attributes exposing (attribute, class, classList, href, id, placeholder, type_, value)

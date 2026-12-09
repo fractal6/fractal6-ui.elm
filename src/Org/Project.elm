@@ -41,11 +41,12 @@ import Dict
 import Fifo exposing (Fifo)
 import Form.Help as Help
 import Form.NewTension as NTF
-import Fractale.Codecs exposing (Flags_, FractalBaseRoute(..), NodeFocus, contractIdCodec, focusFromNameid, focusFromPath, focusState, id3Changed, nameidFromFlags, nearestCircleid, toLink)
 import Fractale.Error exposing (viewGqlErrors, viewGqlErrorsLight)
 import Fractale.Form exposing (..)
 import Fractale.Graph exposing (..)
 import Fractale.HotUpdate exposing (..)
+import Fractale.Nameid exposing (contractIdCodec, nearestCircleid)
+import Fractale.Routing exposing (Flags_, FractalBaseRoute(..), NodeFocus, focusFromNameid, focusFromPath, focusState, id3Changed, nameidFromFlags, toLink)
 import Fractale.User exposing (..)
 import Fractale.View exposing (viewCircleTarget, viewRole, viewUserFull)
 import Generated.Route as Route exposing (toHref)

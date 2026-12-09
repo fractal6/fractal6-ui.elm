@@ -23,8 +23,8 @@ module Components.Navbar exposing (NavbarHandlers, view)
 
 import Assets as A
 import Assets.Logo as Logo
-import Fractale.Codecs exposing (FractalBaseRoute(..), isOrgUrl, isProjectBaseUri, isTensionBaseUri, isTensionUrl, toLink, urlToFractalRoute)
 import Fractale.Error exposing (viewGqlErrorsLight)
+import Fractale.Routing exposing (FractalBaseRoute(..), isOrgUrl, isProjectBaseUri, isTensionBaseUri, isTensionUrl, toLink, urlToFractalRoute)
 import Fractale.User exposing (UserState(..))
 import Fractale.View exposing (lang2str, statusColor, tensionIcon)
 import Generated.Route as Route exposing (Route(..), fromUrl, toHref)

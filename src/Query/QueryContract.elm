@@ -29,7 +29,7 @@ module Query.QueryContract exposing
     , queryOpenInvitation
     )
 
-import Fractale.Codecs exposing (nid2rootid)
+import Fractale.Nameid exposing (nid2rootid)
 import GqlClient exposing (..)
 import Graphql.OptionalArgument as OptionalArgument exposing (OptionalArgument(..))
 import Graphql.SelectionSet as SelectionSet exposing (SelectionSet, hardcoded, with)

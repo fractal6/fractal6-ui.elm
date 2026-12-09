@@ -46,7 +46,8 @@ module Query.QueryTension exposing
     )
 
 import Dict exposing (Dict)
-import Fractale.Codecs exposing (membershipRoleTypes, nid2rootid)
+import Fractale.Nameid exposing (nid2rootid)
+import Fractale.User exposing (membershipRoleTypes)
 import GqlClient exposing (..)
 import Graphql.OptionalArgument as OptionalArgument exposing (OptionalArgument(..), fromMaybe)
 import Graphql.SelectionSet as SelectionSet exposing (SelectionSet, hardcoded, with)

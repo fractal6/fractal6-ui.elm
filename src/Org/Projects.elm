@@ -40,10 +40,11 @@ import Dict exposing (Dict)
 import Form exposing (isPostSendable)
 import Form.Help as Help
 import Form.NewTension as NTF
-import Fractale.Codecs exposing (Flags_, FractalBaseRoute(..), NodeFocus, basePathChanged, focusFromNameid, focusState, nameidEncoder, nameidFromFlags, nid2rootid, shortId, toLink)
 import Fractale.Error exposing (viewGqlErrors, viewHttpErrors)
 import Fractale.Form exposing (ProjectForm, initProjectForm)
 import Fractale.Graph exposing (isRootArchivedOn)
+import Fractale.Nameid exposing (nameidEncoder, nid2rootid)
+import Fractale.Routing exposing (Flags_, FractalBaseRoute(..), NodeFocus, basePathChanged, focusFromNameid, focusState, nameidFromFlags, shortId, toLink)
 import Fractale.User exposing (UserState(..), freshSessionOnOrgaSwitch)
 import Fractale.View exposing (nodeType2str, projectStatus2str, viewCircleTarget, viewGoRoot, viewUrlForm)
 import Generated.Route as Route exposing (toHref)

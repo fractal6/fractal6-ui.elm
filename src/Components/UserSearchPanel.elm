@@ -27,9 +27,9 @@ import Browser.Events as Events
 import Codecs exposing (userDecoder)
 import Components.Out as O exposing (noOut, out0, out1, out2)
 import Dict
-import Fractale.Codecs exposing (FractalBaseRoute(..), toLink)
 import Fractale.Error exposing (viewGqlErrors)
 import Fractale.Form exposing (AssigneeForm, Ev, initAssigneeForm)
+import Fractale.Routing exposing (FractalBaseRoute(..), toLink)
 import Fractale.View exposing (getAvatar1, viewUserFull)
 import Global exposing (Msg(..))
 import Html exposing (Html, a, div, i, input, nav, p, span, text)

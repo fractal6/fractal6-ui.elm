@@ -23,7 +23,7 @@ module Fractale.Board exposing (..)
 
 import Assets as A
 import Dict exposing (Dict)
-import Fractale.Codecs exposing (FractalBaseRoute, NodeFocus)
+import Fractale.Routing exposing (FractalBaseRoute, NodeFocus)
 import Fractale.View exposing (mediaTension)
 import Html exposing (Html, div, i, span, text)
 import Html.Attributes exposing (attribute, class, classList, id, style)
