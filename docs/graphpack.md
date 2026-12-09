@@ -22,6 +22,13 @@ to fit the canvas. Circles have a minimum size (`minCircleRayon`) so small ones 
 comparable, and sibling order is deterministic — independent of snapshot order and of
 renames.
 
+`nodeMetric` (`#canvasMetric` dropdown, top left, kept in `localStorage.graphpack_metric`)
+selects what sizes the nodes:
+
+- `children` (default) — roles weigh by depth (`nodeSize`), circles grow with their content.
+- `tensions` — accumulated open tensions: a role weighs `tensionRoleWeight` + its
+  `n_open_tensions`, a circle adds its own to its children's area (root excluded).
+
 ### Update payload and identity
 
 `DRAW_GRAPHPACK` receives `{ data, focusid, nodeRenames }`: a complete snapshot plus
@@ -45,18 +52,17 @@ focused node:
 
 `drawNode` projects pack coordinates through `zoomCtx`; names, hover borders and the
 tooltip are drawn on top. Colors come from CSS variables (`computeCircleColorRange`).
-Roles linked to a user with an avatar draw it in place of the `@username` line, and
+Roles linked to a user draw their avatar under the name, and
 hovering it opens the user card (see [avatars.md](avatars.md)).
 
 ### Node shapes
 
-`nodeShape` (`circle`, `rounded-hexagon`, `squircle`) is picked in the `#canvasShape`
-selector (top left, Elm-rendered, value and `change` handled by JS) and kept in
-`localStorage.graphpack_shape`. Shapes are drawn inscribed in the packed circle
+`nodeShape` (`circle`, `rounded-hexagon`, `squircle`) is a code-level setting, no
+selector. Shapes are drawn inscribed in the packed circle
 (`nodePath`), so circle packing still drives the layout: `packLayout` grows parents by
 `1 / shapeInradius` so children stay inside the flat sides (the squircle bounds them in
 its own L4 norm to use its corners), and `computeGeometry` fits the drawn extent
-(`shapeExtent`) to the canvas. Switching re-packs through `resetGraphPack`, animated.
+(`shapeExtent`) to the canvas.
 Hit-testing stays circular on purpose (comfort margin around flat sides).
 
 ### Motion and lifecycle

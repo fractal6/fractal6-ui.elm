@@ -131,7 +131,6 @@ export const GraphPack = {
     // @obsolete: Color computed in computeCircleColorRange()
     colorCircleRange: [],
     roleColors: {},
-    usernameColor: "#8282cc",
     // Custom role colors (ColorPicker palette) retuned per theme:
     // light: too light to see on the light circles, dark: too flashy or too close to the circle titles.
     paletteTones: {
@@ -179,7 +178,9 @@ export const GraphPack = {
     zoomCtx: null,
     circlesPadding: 4, // 1.8
     circleDamping: 0.7, // big circles grow as r^damping beyond their minimum size (1 = no damping)
-    nodeShape: localStorage.getItem("graphpack_shape") || "circle", // circle | rounded-hexagon | squircle (drawn inside the packed circle)
+    nodeMetric: localStorage.getItem("graphpack_metric") || "children", // what sizes the nodes: children | tensions (#canvasMetric selector)
+    tensionRoleWeight: 1, // tensions metric: weight of a role without tension, in tensions (keeps it visible)
+    nodeShape: "circle", // circle | rounded-hexagon | squircle (drawn inside the packed circle)
     // Inradius of each shape relative to its circle: parents grow by the inverse so children stay inside.
     // (squircle: its bezier dips 0.6% inside the true superellipse)
     shapeInradius: { "rounded-hexagon": Math.cos(Math.PI / 6), squircle: 0.994 * 2 ** -0.25 },
@@ -241,8 +242,10 @@ export const GraphPack = {
     avatarImages: {}, // file id -> {img, ok, mips}
     avatarFrame: null,
     avatarHovered: null, // username whose avatar disc is under the pointer
-    avatarMinRayon: 6,
-    avatarMaxRayon: 19, // .circle0 (38px), the members list avatar size
+    // The avatar disc follows the role size, between:
+    avatarMinRayon: 12, // kept on smaller roles, where it takes over the diamond
+    avatarMaxRayon: 33, // cap on large roles (a focused one)
+    avatarRatio: 0.45, // disc radius relative to the diamond inradius, between those bounds (up to ~0.5: the name line)
     observer: null,
 
     // Resizing
@@ -255,7 +258,7 @@ export const GraphPack = {
     $nextToChart: null,
     $canvas: null,
     $canvasButtons: null,
-    $canvasShape: null,
+    $canvasMetric: null,
     $tooltip: null,
     // Canvas ctx
     ctx2d: null,
@@ -298,11 +301,11 @@ export const GraphPack = {
         this.$canvasButtons.style.left = offsetLeft + r.width - this.$canvasButtons.offsetWidth - buttonMargin + "px";
         this.$canvasButtons.style.top = offsetTop + buttonMargin + "px";
         this.$canvasButtons.classList.remove("is-invisible");
-        // Node shape selector, top left
-        this.$canvasShape.dataset.shape = this.nodeShape;
-        this.$canvasShape.style.left = offsetLeft + buttonMargin + "px";
-        this.$canvasShape.style.top = offsetTop + buttonMargin + "px";
-        this.$canvasShape.classList.remove("is-invisible");
+        // Size metric selector, top left
+        this.$canvasMetric.dataset.metric = this.nodeMetric;
+        this.$canvasMetric.style.left = offsetLeft + buttonMargin + "px";
+        this.$canvasMetric.style.top = offsetTop + buttonMargin + "px";
+        this.$canvasMetric.classList.remove("is-invisible");
 
         this.placeCanvasCards();
 
@@ -613,11 +616,17 @@ export const GraphPack = {
     },
 
     drawRoleName(node, opac) {
-        // Draw Role name and username, laid out in the diamond inradius
+        // Draw Role name, type icon and avatar, laid out in the diamond inradius
         var ctx2d = this.ctx2d
         var R = node.ctx.rayon * this.roleInradius;
         var fontSize = this.fontsizeRole_start;
         var text, textWidth, textHeight = ctx2d.measureText('M').width;
+        // Small roles: the type icon would overlap the name, so skip it.
+        var compact = R * 0.45 < fontSize;
+        // The avatar keeps its size: on small roles it pushes the name up, between the upper sides of the diamond.
+        var disc = node.data.first_link && this.avatarDisc(node);
+        var nameY = disc ? Math.min(0, disc.y - disc.r - node.ctx.centerY - fontSize * 0.2) : 0;
+        var maxWidth = nameY < 0 ? Math.min(R * 2, 2 * (R * Math.SQRT2 + nameY - fontSize * 0.7)) : R * 2;
 
         // @debug ME
         opac = "";
@@ -625,11 +634,13 @@ export const GraphPack = {
         // Name
         text = node.data.name;
         var textWidth = ctx2d.measureText(text).width;
-        if (textWidth + textHeight / 2 > R * 2) {
+        if (textWidth + textHeight / 2 > maxWidth) {
             text = text.split(" ").map(s => s.substring(0, 3)).join("·")
             textWidth = ctx2d.measureText(text).width;
-            if (textWidth + textHeight / 2 > R * 2) {
+            if (textWidth + textHeight / 2 > maxWidth) {
                 text = text.split("·").map(s => s.substring(0, 1)).join("·")
+                // No room left above the avatar: it stands for the role
+                if (nameY < 0 && ctx2d.measureText(text).width + textHeight / 2 > maxWidth) text = "";
             }
         }
 
@@ -643,11 +654,13 @@ export const GraphPack = {
             // Color
             var roleTextColor = this.colorToTextColor(this.getNodeColor(node));
             ctx2d.fillStyle = roleTextColor;
-            ctx2d.fillText(text, node.ctx.centerX, node.ctx.centerY);
+            ctx2d.fillText(text, node.ctx.centerX, node.ctx.centerY + nameY);
             ctx2d.fill();
             // Icon Tips
             ctx2d.fillStyle = roleTextColor;
-            if (node.data.role_type == RoleType.Bot) {
+            if (compact) {
+                // no room
+            } else if (node.data.role_type == RoleType.Bot) {
                 //ctx2d.fillText('🤖', node.ctx.centerX, node.ctx.centerY-node.ctx.rayon*0.5);
                 ctx2d.fillText('\ue962', node.ctx.centerX, node.ctx.centerY - R * 0.45);
             } else if (node.data.type_ == NodeType.Role) {
@@ -661,35 +674,26 @@ export const GraphPack = {
                 }
             }
             ctx2d.fill();
-
-            // Avatar, or the username when there is none (or not loaded yet, or too small)
-            if (node.data.first_link && !this.drawRoleAvatar(node)) {
-                var text_username = null;
-                ctx2d.font = fontSize - 7 + "px " + this.fontstyleCircle;
-                text_username = "@" + node.data.first_link.username;
-                textWidth = ctx2d.measureText(text_username).width;
-                if (textWidth > R * 2)
-                    text_username = "@"
-
-                ctx2d.beginPath();
-                ctx2d.fillStyle = this.usernameColor;
-                ctx2d.fillText(text_username, node.ctx.centerX, node.ctx.centerY + R * 0.4);
-                ctx2d.fill();
-            }
         }
+        if (disc) this.drawRoleAvatar(node, disc);
     },
 
-    // Round avatar of the role's first link, in the lower part of the diamond (in place of the @username line).
-    // Keeps its disc on node.ctx.avatar for the user card hit test.
-    drawRoleAvatar(node) {
-        var fl = node.data.first_link;
+    // Disc of a role's avatar, never smaller than avatarMinRayon: in the lower part of the diamond while it fits between
+    // its sides, then moving up to its center, where it ends up overflowing. null once wider than the role's packed circle.
+    avatarDisc(node) {
         var R = node.ctx.rayon * this.roleInradius;
-        var r = Math.min(R * 0.40, this.avatarMaxRayon);
-        if (r < this.avatarMinRayon) return false
+        var r = Math.max(this.avatarMinRayon, Math.min(R * this.avatarRatio, this.avatarMaxRayon));
+        if (r > node.ctx.rayon) return null
+        return { x: node.ctx.centerX, y: node.ctx.centerY + Math.min(R * 0.5, Math.max(0, (R - r) * Math.SQRT2)), r }
+    },
+
+    // Round avatar of the role's first link. Keeps its disc on node.ctx.avatar for the user card hit test.
+    drawRoleAvatar(node, disc = this.avatarDisc(node)) {
+        if (!disc) return
+        var { x, y, r } = disc;
+        var fl = node.data.first_link;
         var av = fl.avatar?.id ? this.avatarImage(fl.avatar.id) : null;
         var ctx2d = this.ctx2d;
-        var x = node.ctx.centerX;
-        var y = node.ctx.centerY + R * 0.5;
         ctx2d.save();
         ctx2d.beginPath();
         ctx2d.arc(x, y, r, 0, 2 * Math.PI, true);
@@ -709,8 +713,7 @@ export const GraphPack = {
             for (var [cx, cy] of ic.cells) ctx2d.fillRect(x - 2.5 * c + cx * c, y - 2.5 * c + cy * c, c, c);
         }
         ctx2d.restore();
-        node.ctx.avatar = { x, y, r };
-        return true
+        node.ctx.avatar = disc;
     },
 
     // One Image per file id, kept for the session (the browser cache does the rest).
@@ -1148,7 +1151,14 @@ export const GraphPack = {
     // D3/GraphPack
     //
 
-    // Determine the leaf (role) weight in the circle packing; its radius is sqrt(weight).
+    // Leaf (role) weight in the circle packing for the current metric; its radius is sqrt(weight).
+    // - children: by depth (nodeSize, see the reverse toggle), so a circle grows with what it contains.
+    // - tensions: by open tensions, whatever the depth (see also packLayout for the circles' own ones).
+    leafSize(n) {
+        if (this.nodeMetric === "tensions") return this.tensionRoleWeight + (n.n_open_tensions || 0)
+        return this.nodeSize(n, this.gStats)
+    },
+
     nodeSizeTopDown(n, stats) {
         //var dvd = 1;
         //if (n.role_type == RoleType.Guest) {
@@ -1211,7 +1221,6 @@ export const GraphPack = {
         this.focusCircleColor = styles.getPropertyValue('--link').trim()
         this.hoverCircleColor = styles.getPropertyValue('--text-weak').trim()
         this.nameColor = styles.getPropertyValue('--gp-name-color').trim()
-        this.usernameColor = styles.getPropertyValue('--text').trim()
         this.userEmoticonBg = styles.getPropertyValue('--user-emoticon-bg').trim() || this.userEmoticonBg
     },
 
@@ -1276,7 +1285,8 @@ export const GraphPack = {
         const ids = new Set(dataNodes.map(n => n.nameid));
         if (!ids.has(focusid)) focusid = this.normalizeFocusId(focusid);
         // Server metadata refreshes must not restart an unchanged layout or consume its exits.
-        var layoutKey = nodes => JSON.stringify(nodes.map(n => [n.nameid, n.parent?.nameid, n.name, n.type_, n.role_type]));
+        var byTensions = this.nodeMetric === "tensions";
+        var layoutKey = nodes => JSON.stringify(nodes.map(n => [n.nameid, n.parent?.nameid, n.name, n.type_, n.role_type, byTensions && n.n_open_tensions]));
         if (this.graph && (!focusid || this.nodesDict[focusid]) && this.packedNodeSize === this.nodeSize && layoutKey(dataNodes) === layoutKey(this.dataNodes)) {
             this.dataNodes = dataNodes;
             dataNodes.forEach(data => {
@@ -1344,21 +1354,20 @@ export const GraphPack = {
         this.nodeFocusedFromJs(this.focusedNode);
     },
 
-    // Switch the node shape (#canvasShape selector), kept across sessions.
-    // The packing depends on the shape, so re-layout (animated from the current frame).
-    setNodeShape(shape) {
-        this.nodeShape = shape;
-        if (this.$canvasShape) this.$canvasShape.dataset.shape = shape;
-        localStorage.setItem("graphpack_shape", shape);
+    // Switch the size metric (#canvasMetric selector), kept across sessions.
+    // The packing depends on it, so re-layout (animated from the current frame).
+    setNodeMetric(metric) {
+        this.nodeMetric = metric;
+        if (this.$canvasMetric) this.$canvasMetric.dataset.metric = metric;
+        localStorage.setItem("graphpack_metric", metric);
         if (!this.isActive() || !this.graph) return
-        this.computeGeometry();
         this.packedNodeSize = null;
         this.resetGraphPack(this.dataNodes, this.focusedNode.data.nameid);
     },
 
     // Minimum radius of a circle: the footprint of two of its (would-be) roles.
     minCircleRayon(node, pad) {
-        var u = Math.sqrt(this.nodeSize({ type_: NodeType.Role, role_type: RoleType.Peer, depth: node.depth + 1 }, this.gStats));
+        var u = Math.sqrt(this.leafSize({ type_: NodeType.Role, role_type: RoleType.Peer, depth: node.depth + 1 }));
         return 2 * (u + pad) + pad
     },
 
@@ -1386,16 +1395,20 @@ export const GraphPack = {
             node.r /= this.shapeInradius[this.nodeShape] || 1;
             cs.forEach(c => c.r -= pad);
         } else {
-            node.r = node.data.type_ === NodeType.Circle ? 0 : Math.sqrt(this.nodeSize(node.data, this.gStats));
+            node.r = node.data.type_ === NodeType.Circle ? 0 : Math.sqrt(this.leafSize(node.data));
         }
         if (node.data.type_ === NodeType.Circle) {
             var u = this.minCircleRayon(node, pad);
+            node.r = Math.max(node.r, u);
+            // Tensions metric: a circle's own tensions add to the area of its content, so its size follows the
+            // count accumulated over its subtree. Not the root: it fills the canvas, that would only shrink its content.
+            if (this.nodeMetric === "tensions" && node.parent) node.r = Math.hypot(node.r, Math.sqrt(node.data.n_open_tensions || 0));
             // Keep legacy sizing in shallow sibling groups; damp only where siblings span deep subtrees.
             if (node.parent && node.parent.height > 3 && node.r > u) {
                 var r = u * (node.r / u) ** this.circleDamping;
                 node.s = r / node.r;
                 node.r = r;
-            } else node.r = Math.max(node.r, u);
+            }
         }
         return node.r
     },
@@ -1783,7 +1796,7 @@ export const GraphPack = {
         this.viewport = null;
         this.exitingNodes = [];
         this.$canvas = this.$canvasParent = this.$nextToChart = null;
-        this.$tooltip = this.$canvasButtons = this.$canvasShape = this.ctx2d = null;
+        this.$tooltip = this.$canvasButtons = this.$canvasMetric = this.ctx2d = null;
     },
 
     init_canvas() {
@@ -1881,7 +1894,7 @@ export const GraphPack = {
 
         // Setup Buttons
         this.$canvasButtons = document.getElementById('canvasButtons');
-        this.$canvasShape = document.getElementById('canvasShape');
+        this.$canvasMetric = document.getElementById('canvasMetric');
 
         // Setup nodeTooltip Tooltip
         this.$tooltip = document.getElementById('nodeTooltip');
@@ -2201,10 +2214,10 @@ export const GraphPack = {
             [this.$canvasButtons, "pointerdown", canvasButtonsDown],
             [this.$canvasButtons, "pointerup", canvasButtonsUp],
             [this.$canvasButtons, "pointermove", canvasButtonsMove],
-            // Shape dropdown item (open/close is done by the global dropdown driver, bulma_drivers.js)
-            [this.$canvasShape, "click", e => {
+            // Size metric dropdown item (open/close is done by the global dropdown driver, bulma_drivers.js)
+            [this.$canvasMetric, "click", e => {
                 var item = e.target.closest(".dropdown-item");
-                if (item) this.setNodeShape(item.dataset.shape);
+                if (item) this.setNodeMetric(item.dataset.metric);
             }],
             // Tooltip events
             [$subTooltipTension, "mousedown", tooltipTensionClick],

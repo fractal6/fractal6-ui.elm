@@ -23,8 +23,8 @@ function canvasDom() {
     document.body.innerHTML = `
         <div><div id="canvasParent"><canvas id="canvasOrga"></canvas>
             <div id="canvasButtons"></div><div id="canvasResizer"></div>
-            <div id="canvasShape"><button></button><div class="dropdown-menu">
-                <button class="dropdown-item" data-shape="circle"></button><button class="dropdown-item" data-shape="rounded-hexagon"></button><button class="dropdown-item" data-shape="squircle"></button>
+            <div id="canvasMetric"><button></button><div class="dropdown-menu">
+                <button class="dropdown-item" data-metric="children"></button><button class="dropdown-item" data-metric="tensions"></button>
             </div></div>
             <div id="nodeTooltip" data-event-tension="doTension" data-event-action="doAction">
                 <span id="doTension"><span></span></span><span id="doAction"></span>
@@ -102,15 +102,16 @@ test.each(['nodeSizeTopDown', 'nodeSizeBottomUp'])('packing order and geometry s
 test.each([
     ['rounded-hexagon', (dx, dy) => Math.hypot(dx, dy), Math.cos(Math.PI / 6)],
     ['squircle', (dx, dy) => (dx ** 4 + dy ** 4) ** 0.25, 2 ** -0.25],
-])('the %s selector persists, re-packs children inside the drawn shape and fits it to the canvas', (shape, norm, inradius) => {
+])('the %s shape packs children inside the drawn shape and fits it to the canvas', (shape, norm, inradius) => {
     const roles = (id, n) => Array.from({ length: n }, (_, i) => role(`${id}#r${i}`, parent(id)));
     const data = [circle('org', null), ...['org#a', 'org#b'].map(id => circle(id, parent('org'))), ...roles('org#a', 5), ...roles('org', 4)];
     const { gp, ctx } = graph(data, 'org');
     const rayon = gp.rayon;
-    const menu = document.getElementById('canvasShape');
-    menu.querySelector(`[data-shape="${shape}"]`).click();
-    expect(menu.dataset.shape).toBe(shape);
-    expect(localStorage.getItem('graphpack_shape')).toBe(shape);
+    // Code-level setting (no selector): re-fit and re-pack
+    gp.nodeShape = shape;
+    gp.computeGeometry();
+    gp.packedNodeSize = null;
+    gp.resetGraphPack(data, 'org');
     expect(gp.rayon).toBeGreaterThan(rayon); // flat sides no longer waste the canvas margin
     expect(ctx.moveTo).toHaveBeenCalled();
     // Every child circle (hence its inscribed shape) lies within its parent's drawn shape.
@@ -118,6 +119,51 @@ test.each([
         const p = n.parent.target, c = n.target;
         expect(norm(c.x - p.x, c.y - p.y) + c.r).toBeLessThanOrEqual(p.r * inradius + 1e-9);
     });
+});
+
+test('the tensions metric selector persists and sizes nodes by their accumulated open tensions', () => {
+    const roles = (id, n) => Array.from({ length: n }, (_, i) => role(`${id}#r${i}`, parent(id)));
+    const open = (node, n) => ({ ...node, n_open_tensions: n });
+    const data = [
+        open(circle('org', null), 50),
+        // Same structure (two roles), tensions on: nothing, the circle itself, one of its roles
+        ...['org#none', 'org#own', 'org#role'].flatMap(id => [circle(id, parent('org')), ...roles(id, 2)]),
+        // ... and on a sub-circle
+        circle('org#deep', parent('org')), ...roles('org#deep', 2), circle('org#sub', parent('org#deep')),
+    ].map(n => open(n, n.n_open_tensions || { 'org#own': 6, 'org#role#r0': 6, 'org#sub': 6 }[n.nameid] || 0));
+    const { gp, app, session } = graph(data, 'org');
+    reduced = true;
+    const r = id => gp.nodesDict[id].target.r;
+    const geometries = () => Object.fromEntries(Object.entries(gp.nodesDict).map(([id, node]) => [id, geometry(node.target)]));
+    const byChildren = geometries();
+    expect(r('org#own')).toBeCloseTo(r('org#none'));
+    expect(r('org#role#r0')).toBeCloseTo(r('org#role#r1'));
+
+    const menu = document.getElementById('canvasMetric');
+    menu.querySelector('[data-metric="tensions"]').click();
+    expect(menu.dataset.metric).toBe('tensions');
+    expect(localStorage.getItem('graphpack_metric')).toBe('tensions');
+    // Tensions grow their receiver and every circle above it, whatever the depth.
+    expect(r('org#role#r0')).toBeCloseTo(r('org#role#r1') * Math.sqrt(7));
+    expect(r('org#sub') / r('org#none')).toBeCloseTo(r('org#own') / r('org#none'));
+    ['org#own', 'org#role', 'org#sub', 'org#deep'].forEach(id => expect(r(id)).toBeGreaterThan(r('org#none') * 1.2));
+    expect(r('org#deep')).toBeGreaterThan(r('org#sub'));
+    // The root fills the canvas whatever its own count, and children stay inside their parent.
+    expect(r('org')).toBe(gp.rayon);
+    gp.nodes.filter(n => n.parent).forEach(n => {
+        const p = n.parent.target, c = n.target;
+        expect(Math.hypot(c.x - p.x, c.y - p.y) + c.r).toBeLessThanOrEqual(p.r + 1e-9);
+    });
+
+    // A counter refresh re-packs (it is ignored by the children metric, see the metadata refresh tests)
+    const before = r('org#none');
+    actions.DRAW_GRAPHPACK(app, session, payload(data.map(n => n.nameid === 'org#none' ? open(n, 20) : n)));
+    expect(r('org#none')).toBeGreaterThan(before);
+
+    actions.DRAW_GRAPHPACK(app, session, payload(data));
+    menu.querySelector('[data-metric="children"]').click();
+    expect(localStorage.getItem('graphpack_metric')).toBe('children');
+    expect(geometries()).toEqual(byChildren);
 });
 
 test('sparse circles share a minimum footprint, and sizing ignores names', () => {
@@ -535,6 +581,36 @@ test('the in-circle cards box matches the focused circle, including canvas offse
     const side = 2 * rayon * gp.shapeInradius.squircle;
     expect(parseFloat(cards.style.width)).toBeCloseTo(side);
     expect(parseFloat(cards.style.left) + side / 2).toBeCloseTo(centerX + 60);
+});
+
+test('the role avatar has a minimum size: small roles drop their icon, then their name, then the avatar', () => {
+    const { gp, ctx } = graph();
+    const node = gp.nodesDict['org#a#role'];
+    node.data.first_link = { username: 'alice' };
+    [gp.avatarMinRayon, gp.avatarMaxRayon, gp.avatarRatio] = [12, 19, 0.4];
+    const draw = rayon => {
+        ctx.fillText.mockClear();
+        node.ctx = { centerX: 100, centerY: 100, rayon };
+        gp.drawRoleName(node, '');
+        const R = rayon * gp.roleInradius, { y, r } = node.ctx.avatar || {};
+        return { texts: ctx.fillText.mock.calls.map(c => c[0]), nameY: ctx.fillText.mock.calls[0]?.[2], y, r, inside: (y - 100) / Math.SQRT2 + r <= R + 1e-9 };
+    };
+    const large = draw(80), full = draw(56), named = draw(30), alone = draw(20), over = draw(13), none = draw(11);
+    // The disc follows the role size between its bounds
+    expect(large.r).toBe(19);
+    expect(full.r).toBeCloseTo(56 * gp.roleInradius * gp.avatarRatio);
+    [named, alone, over].forEach(d => expect(d.r).toBe(12));
+    expect(full.texts).toEqual(['Role', '\uf06c']);
+    // No icon, the (abbreviated) name right above the disc
+    expect(named.texts).toEqual(['R']);
+    expect(named.nameY).toBeLessThan(named.y - named.r);
+    // No room for the name: the disc alone, moving up to the center to stay between the sides
+    expect(alone.texts).toEqual([]);
+    expect(alone.y).toBeLessThan(100 + 20 * gp.roleInradius * 0.5);
+    expect([large, full, named, alone].every(d => d.inside)).toBe(true);
+    // Centered and overflowing, until wider than the role's packed circle: back to the name
+    expect([over.texts, over.y, over.inside]).toEqual([[], 100, false]);
+    expect([none.texts, none.r, none.nameY]).toEqual([['R'], undefined, 100]);
 });
 
 test('role text is black or white from the fill brightness, toned and role-type fills included', () => {

@@ -1642,26 +1642,25 @@ viewCanvas us isFresh model =
 
         {- Hidden classes use in graphpack_d3.js -}
         --
-        -- Graphpack node shape selector (open state and selection handled by graphpack_d3.js,
-        -- the trigger shows the icon matching the data-shape set by JS, see _canvas.scss)
+        -- Graphpack size metric selector (open state and selection handled by graphpack_d3.js,
+        -- the trigger shows the icon matching the data-metric set by JS, see _canvas.scss)
         --
         , let
-            shapes =
-                [ ( "circle", "icon-circle", T.shapeCircle )
-                , ( "rounded-hexagon", "icon-hexagon", T.shapeHexagon )
-                , ( "squircle", "icon-squircle", T.shapeSquircle )
+            metrics =
+                [ ( "children", "icon-git-branch", T.metricChildren )
+                , ( "tensions", "icon-exchange", T.metricTensions model.session.lexicon )
                 ]
           in
-          div [ id "canvasShape", class "dropdown is-invisible" ]
-            [ button [ class "button is-small", type_ "button", title T.nodeShape, attribute "aria-label" T.nodeShape, attribute "aria-haspopup" "true" ]
-                (List.map (\( _, ic, _ ) -> A.icon ic) shapes)
+          div [ id "canvasMetric", class "dropdown is-invisible" ]
+            [ button [ class "button is-small", type_ "button", title T.nodeMetric, attribute "aria-label" T.nodeMetric, attribute "aria-haspopup" "true" ]
+                (List.map (\( _, ic, _ ) -> A.icon ic) metrics)
             , div [ class "dropdown-menu" ]
                 [ div [ class "dropdown-content" ]
                     (List.map
-                        (\( shape, ic, label ) ->
-                            button [ class "dropdown-item", type_ "button", attribute "data-shape" shape, title label, attribute "aria-label" label ] [ A.icon ic ]
+                        (\( metric, ic, label ) ->
+                            button [ class "dropdown-item", type_ "button", attribute "data-metric" metric ] [ A.icon1 ic label ]
                         )
-                        shapes
+                        metrics
                     )
                 ]
             ]

@@ -5392,26 +5392,20 @@ Además, un propietario tiene el nivel más alto de acceso de lectura y escritur
 Confirma para continuar.
 """
 
-[nodeShape]
-  en="Node shape"
-  fr="Forme des nœuds"
-  it="Forma dei nodi"
-  es="Forma de los nodos"
+[nodeMetric]
+  en="Node size"
+  fr="Taille des nœuds"
+  it="Dimensione dei nodi"
+  es="Tamaño de los nodos"
 
-[shapeCircle]
-  en="Circle"
-  fr="Cercle"
-  it="Cerchio"
-  es="Círculo"
+[metricChildren]
+  en="Number of children"
+  fr="Nombre d’enfants"
+  it="Numero di figli"
+  es="Número de hijos"
 
-[shapeHexagon]
-  en="Hexagon"
-  fr="Hexagone"
-  it="Esagono"
-  es="Hexágono"
-
-[shapeSquircle]
-  en="Squircle"
-  fr="Squircle"
-  it="Squircle"
-  es="Squircle"
+[metricTensions]
+  en="Open {{_tension_}}s"
+  fr="{{_Tension_}}s ouvertes"
+  it="{{_Tension_}} aperte"
+  es="{{_Tension_}} abiertas"
