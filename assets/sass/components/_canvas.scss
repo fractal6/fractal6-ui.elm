@@ -283,8 +283,8 @@
         i { display: none; }
     }
     // Trigger icon follows the current metric (data-metric set by JS)
-    &[data-metric="children"] .button .icon-git-branch,
-    &[data-metric="tensions"] .button .icon-exchange {
+    &[data-metric="children"] .button .icon-circle,
+    &[data-metric="tensions"] .button .icon-trending-up {
         display: inline-block;
     }
     // ...and so does the highlighted item

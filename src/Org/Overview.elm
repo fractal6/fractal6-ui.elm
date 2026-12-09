@@ -1647,8 +1647,8 @@ viewCanvas us isFresh model =
         --
         , let
             metrics =
-                [ ( "children", "icon-git-branch", T.metricChildren )
-                , ( "tensions", "icon-exchange", T.metricTensions model.session.lexicon )
+                [ ( "children", "icon-circle", T.metricChildren )
+                , ( "tensions", "icon-trending-up", T.metricTensions model.session.lexicon )
                 ]
           in
           div [ id "canvasMetric", class "dropdown is-invisible" ]
