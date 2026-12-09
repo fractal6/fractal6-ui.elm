@@ -199,6 +199,10 @@ export const GraphPack = {
     zoomFactorGuest: 6,
     // rayon size of the node in the canvas
     rayonFactorRole: 0.95,
+    // Roles are drawn as rounded diamonds, corners on the packed circle: corner radius relative to it (0: sharp, 1: circle)
+    roleCorner: 0.33,
+    // Role content is laid out within the diamond inradius (half-side), from (h - c)√2 + c = r
+    get roleInradius() { return (1 + this.roleCorner * (Math.SQRT2 - 1)) / Math.SQRT2 },
     rayonFactorGuest: 0.75,
     rayonFactorBot: 1,
     guestSizeDivider: 1,
@@ -445,7 +449,7 @@ export const GraphPack = {
         var w = this.focusCircleWidth;
         var color = this.focusCircleColor;
         ctx.beginPath();
-        this.nodePath(ctx, b.ctx.centerX, b.ctx.centerY, b.ctx.rayon + 0.1 + w * 0.5);
+        this.outlinePath(ctx, b, b.ctx.centerX, b.ctx.centerY, b.ctx.rayon, 0.1 + w * 0.5);
         ctx.lineWidth = w;
         ctx.strokeStyle = color;
         ctx.stroke();
@@ -467,6 +471,18 @@ export const GraphPack = {
                 return ctx.closePath()
             default: return ctx.arc(x, y, r, 0, 2 * Math.PI, true)
         }
+    },
+
+    // Node outline grown by `off`: circles follow nodePath, roles are a rounded diamond (parallel offset).
+    outlinePath(ctx, node, x, y, r, off = 0) {
+        if (node.data.type_ !== NodeType.Role) return this.nodePath(ctx, x, y, r + off)
+        var c = this.roleCorner * r + off, v = (this.roleInradius * r + off) * Math.SQRT2;
+        ctx.moveTo(x - v / 2, y - v / 2);
+        ctx.arcTo(x, y - v, x + v, y, c);
+        ctx.arcTo(x + v, y, x, y + v, c);
+        ctx.arcTo(x, y + v, x - v, y, c);
+        ctx.arcTo(x - v, y, x, y - v, c);
+        ctx.closePath();
     },
 
     // Flat-top regular n-gon inscribed in the circle, corners rounded with radius `round` (0: sharp).
@@ -493,28 +509,10 @@ export const GraphPack = {
         }
 
         // Draw node
-        var rayon = node.ctx.rayon;
-        switch (node.data.type_) {
-            case NodeType.Role:
-                //var r = node.ctx.rayon*0.75;
-                //var l = node.ctx.rayon/20;
-                //ctx.beginPath();
-                //ctx.fillStyle = circleColor;
-                //ctx.ellipse(node.ctx.centerX, node.ctx.centerY, r+l, r-l, 0, 0, Math.PI * 2, false);
-                //ctx.ellipse(node.ctx.centerX, node.ctx.centerY, r-l, r+l, 0, 0, Math.PI * 2, false);
-                //ctx.fill();
-                //var rayon = Math.min(node.ctx.rayon, 25);
-                ctx.beginPath();
-                ctx.fillStyle = circleColor;
-                this.nodePath(ctx, node.ctx.centerX, node.ctx.centerY, rayon);
-                ctx.fill();
-                break;
-            default:
-                ctx.beginPath();
-                ctx.fillStyle = circleColor;
-                this.nodePath(ctx, node.ctx.centerX, node.ctx.centerY, rayon);
-                ctx.fill();
-        }
+        ctx.beginPath();
+        ctx.fillStyle = circleColor;
+        this.outlinePath(ctx, node, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon);
+        ctx.fill();
     },
 
     drawNodeNames(node) {
@@ -615,8 +613,9 @@ export const GraphPack = {
     },
 
     drawRoleName(node, opac) {
-        // Draw Role name and username
+        // Draw Role name and username, laid out in the diamond inradius
         var ctx2d = this.ctx2d
+        var R = node.ctx.rayon * this.roleInradius;
         var fontSize = this.fontsizeRole_start;
         var text, textWidth, textHeight = ctx2d.measureText('M').width;
 
@@ -626,10 +625,10 @@ export const GraphPack = {
         // Name
         text = node.data.name;
         var textWidth = ctx2d.measureText(text).width;
-        if (textWidth + textHeight / 2 > node.ctx.rayon * 2) {
+        if (textWidth + textHeight / 2 > R * 2) {
             text = text.split(" ").map(s => s.substring(0, 3)).join("·")
             textWidth = ctx2d.measureText(text).width;
-            if (textWidth + textHeight / 2 > node.ctx.rayon * 2) {
+            if (textWidth + textHeight / 2 > R * 2) {
                 text = text.split("·").map(s => s.substring(0, 1)).join("·")
             }
         }
@@ -650,15 +649,15 @@ export const GraphPack = {
             ctx2d.fillStyle = roleTextColor;
             if (node.data.role_type == RoleType.Bot) {
                 //ctx2d.fillText('🤖', node.ctx.centerX, node.ctx.centerY-node.ctx.rayon*0.5);
-                ctx2d.fillText('\ue962', node.ctx.centerX, node.ctx.centerY - node.ctx.rayon * 0.45);
+                ctx2d.fillText('\ue962', node.ctx.centerX, node.ctx.centerY - R * 0.45);
             } else if (node.data.type_ == NodeType.Role) {
                 // Role type icon
                 if (node.data.role_type == RoleType.Coordinator) {
-                    ctx2d.fillText('\ue963', node.ctx.centerX, node.ctx.centerY - node.ctx.rayon * 0.45);
+                    ctx2d.fillText('\ue963', node.ctx.centerX, node.ctx.centerY - R * 0.45);
                 } else if (node.data.role_type == RoleType.Owner) {
-                    ctx2d.fillText('\ue964', node.ctx.centerX, node.ctx.centerY - node.ctx.rayon * 0.45);
+                    ctx2d.fillText('\ue964', node.ctx.centerX, node.ctx.centerY - R * 0.45);
                 } else {
-                    ctx2d.fillText('\uf06c', node.ctx.centerX, node.ctx.centerY - node.ctx.rayon * 0.45);
+                    ctx2d.fillText('\uf06c', node.ctx.centerX, node.ctx.centerY - R * 0.45);
                 }
             }
             ctx2d.fill();
@@ -669,27 +668,28 @@ export const GraphPack = {
                 ctx2d.font = fontSize - 7 + "px " + this.fontstyleCircle;
                 text_username = "@" + node.data.first_link.username;
                 textWidth = ctx2d.measureText(text_username).width;
-                if (textWidth > node.ctx.rayon * 2)
+                if (textWidth > R * 2)
                     text_username = "@"
 
                 ctx2d.beginPath();
                 ctx2d.fillStyle = this.usernameColor;
-                ctx2d.fillText(text_username, node.ctx.centerX, node.ctx.centerY + node.ctx.rayon * 0.4);
+                ctx2d.fillText(text_username, node.ctx.centerX, node.ctx.centerY + R * 0.4);
                 ctx2d.fill();
             }
         }
     },
 
-    // Round avatar of the role's first link, in the lower part of the circle (in place of the @username line).
+    // Round avatar of the role's first link, in the lower part of the diamond (in place of the @username line).
     // Keeps its disc on node.ctx.avatar for the user card hit test.
     drawRoleAvatar(node) {
         var fl = node.data.first_link;
-        var r = Math.min(node.ctx.rayon * 0.40, this.avatarMaxRayon);
+        var R = node.ctx.rayon * this.roleInradius;
+        var r = Math.min(R * 0.40, this.avatarMaxRayon);
         if (r < this.avatarMinRayon) return false
         var av = fl.avatar?.id ? this.avatarImage(fl.avatar.id) : null;
         var ctx2d = this.ctx2d;
         var x = node.ctx.centerX;
-        var y = node.ctx.centerY + node.ctx.rayon * 0.5;
+        var y = node.ctx.centerY + R * 0.5;
         ctx2d.save();
         ctx2d.beginPath();
         ctx2d.arc(x, y, r, 0, 2 * Math.PI, true);
@@ -816,14 +816,14 @@ export const GraphPack = {
             ctx2d.beginPath();
             ctx2d.lineWidth = w;
             ctx2d.strokeStyle = color;
-            this.nodePath(ctx2d, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon + 0.1 + w / 2);
+            this.outlinePath(ctx2d, node, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon, 0.1 + w / 2);
             ctx2d.stroke();
             // Canvas has no z-index: redraw names clipped to the (opaque) border ring,
             // so titles stay on top without double-drawing (and bolding) them elsewhere.
             ctx2d.save();
             ctx2d.beginPath();
-            this.nodePath(ctx2d, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon + 0.1 + w);
-            this.nodePath(ctx2d, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon + 0.1);
+            this.outlinePath(ctx2d, node, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon, 0.1 + w);
+            this.outlinePath(ctx2d, node, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon, 0.1);
             ctx2d.clip("evenodd");
             this.drawNodeNames(this.zoomedNode);
             ctx2d.restore();
@@ -854,7 +854,7 @@ export const GraphPack = {
         for (var n of this.hoverGroup) {
             if (!n.ctx || n.ctx.rayon <= 0) continue
             ctx2d.beginPath();
-            this.nodePath(ctx2d, n.ctx.centerX, n.ctx.centerY, n.ctx.rayon + 0.1 + w / 2);
+            this.outlinePath(ctx2d, n, n.ctx.centerX, n.ctx.centerY, n.ctx.rayon, 0.1 + w / 2);
             ctx2d.stroke();
         }
     },
@@ -873,7 +873,7 @@ export const GraphPack = {
             ctx2d.setLineDash([6, 4]);
             ctx2d.lineWidth = w * 2;
             ctx2d.strokeStyle = this.hoverCircleColor;
-            this.nodePath(ctx2d, target.ctx.centerX, target.ctx.centerY, target.ctx.rayon + 0.1 + w);
+            this.outlinePath(ctx2d, target, target.ctx.centerX, target.ctx.centerY, target.ctx.rayon, 0.1 + w);
             ctx2d.stroke();
             ctx2d.setLineDash([]);
         }
@@ -884,7 +884,7 @@ export const GraphPack = {
         ctx2d.beginPath();
         ctx2d.globalAlpha = 0.6;
         ctx2d.fillStyle = this.getNodeColor(source);
-        this.nodePath(ctx2d, p.mouseX, p.mouseY, rayon);
+        this.outlinePath(ctx2d, source, p.mouseX, p.mouseY, rayon);
         ctx2d.fill();
         ctx2d.globalAlpha = 1;
     },
@@ -916,7 +916,7 @@ export const GraphPack = {
         this.ctx2d.beginPath();
         this.ctx2d.lineWidth = w * 1.5;
         this.ctx2d.strokeStyle = this.getNodeColor(node.parent || this.rootNode);
-        this.nodePath(this.ctx2d, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon + 0.1 + w / 2);
+        this.outlinePath(this.ctx2d, node, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon, 0.1 + w / 2);
         this.ctx2d.stroke();
 
         // Fix canvas alteration (text cutted and opacity stacked)
@@ -976,7 +976,7 @@ export const GraphPack = {
         var tw = $tooltip.clientWidth;
         var l = (node.ctx.centerX + offsetLeft - (tw / 2 + 1));
         // Anchor on the drawn shape's top, not its packed circle's
-        var R = node.ctx.rayon * (this.shapeExtent[this.nodeShape] || [1, 1])[1];
+        var R = node.ctx.rayon * (node.data.type_ === NodeType.Role ? 1 : (this.shapeExtent[this.nodeShape] || [1, 1])[1]);
         var isTop = node === this.focusedNode && node === this.zoomedNode;
         if (isTop) {
             // below the circle top, raised to overlap the canvas top border
@@ -1482,7 +1482,7 @@ export const GraphPack = {
     },
 
     // Test if a point, in graph (pack) coordinates, falls within a node's drawn circle.
-    // Intentionally circular for every nodeShape: the margin around flat sides is a hover/click comfort zone.
+    // Intentionally circular for every nodeShape and the role diamond: the margin around flat sides is a hover/click comfort zone.
     // Not a bug, do not make it shape-aware.
     nodeContains(node, gx, gy) {
         var r = this.nodeRayon(node);

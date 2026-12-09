@@ -867,16 +867,20 @@ test('saving user context recolors after storage is updated, independent of Elm 
 test('hovering the tree menu roles line highlights every role of the circle, and unhovering clears them', () => {
     const { gp, app, session } = graph([...tree('org#a#role'), role('org#a#role2', parent('org#a'))], 'org');
     const roles = [gp.nodesDict['org#a#role'], gp.nodesDict['org#a#role2']];
-    const arcs = () => gp.ctx2d.arc.mock.calls.filter(([x, y, r]) =>
-        roles.some(n => x === n.ctx.centerX && y === n.ctx.centerY && r > n.ctx.rayon)).length;
+    // Role diamonds start on a side midpoint, at the inradius: borders start beyond the drawn one's
+    const borders = () => gp.ctx2d.moveTo.mock.calls.filter(([x, y]) => roles.some(n => {
+        const d = Math.hypot(x - n.ctx.centerX, y - n.ctx.centerY);
+        return d > n.ctx.rayon * gp.roleInradius + 1e-9 && d < n.ctx.rayon;
+    })).length;
+    gp.ctx2d.moveTo.mockClear();
 
     actions.HOVER_GRAPHPACK(app, session, roles.map(n => n.data.nameid));
     expect(gp.hoverGroup).toEqual(roles);
-    expect(arcs()).toBe(2);
+    expect(borders()).toBe(2);
 
-    gp.ctx2d.arc.mockClear();
+    gp.ctx2d.moveTo.mockClear();
     actions.HOVER_GRAPHPACK(app, session, []);
     expect(gp.hoverGroup).toBeNull();
-    expect(arcs()).toBe(0);
+    expect(borders()).toBe(0);
     expect(gp.hoveredNode).toBe(gp.focusedNode);
 });
