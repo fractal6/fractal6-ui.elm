@@ -92,3 +92,4 @@ Contract pages only have a username (`event.new`) and keep the identicon; the ca
 - `tests/Elm/AvatarCodecTest.elm` — user and node codecs with/without `avatar`, round trips.
 - `tests/Js/avatars.test.js` — identicon hash + LRU, re-encode + JPEG fallback, card placement, hover listener.
 - `tests/Js/graphpackHitTest.test.js` — avatar disc hit test, one redraw for N loads.
+- `tests/Js/graphpackPorts.test.js` — avatar hit test on the rendered frame (packing focus change, tree pan).

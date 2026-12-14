@@ -52,7 +52,7 @@ import Fractale.User exposing (..)
 import Fractale.View exposing (mediaTension, viewPinnedTensions)
 import Generated.Route exposing (Route(..), toHref)
 import Global exposing (Msg(..))
-import Html exposing (Html, a, br, button, canvas, div, h6, i, input, li, p, span, table, tbody, td, text, th, thead, tr, ul)
+import Html exposing (Html, a, br, button, canvas, div, h6, hr, i, input, li, p, span, table, tbody, td, text, th, thead, tr, ul)
 import Html.Attributes exposing (attribute, autocomplete, class, classList, href, id, placeholder, style, tabindex, target, title, type_, value)
 import Html.Events exposing (onBlur, onClick, onInput)
 import Html.Keyed as Keyed
@@ -1646,21 +1646,34 @@ viewCanvas us isFresh model =
         -- the trigger shows the icon matching the data-metric set by JS, see _canvas.scss)
         --
         , let
+            treeIcon =
+                "icon-share"
+
+            layouts =
+                [ ( "pack", "icon-three-circles", T.circles )
+                , ( "tree", treeIcon, T.layoutTree )
+                ]
+
             metrics =
                 [ ( "children", "icon-circle", T.metricChildren )
                 , ( "tensions", "icon-trending-up", T.metricTensions model.session.lexicon )
                 ]
+
+            viewItem attr ( value, ic, label ) =
+                button [ class "dropdown-item", type_ "button", attribute attr value ] [ A.icon1 ic label ]
           in
           div [ id "canvasMetric", class "dropdown is-invisible" ]
-            [ button [ class "button is-small", type_ "button", title T.nodeMetric, attribute "aria-label" T.nodeMetric, attribute "aria-haspopup" "true" ]
-                (List.map (\( _, ic, _ ) -> A.icon ic) metrics)
+            [ button [ class "button is-small", type_ "button", title T.canvasDisplay, attribute "aria-label" T.canvasDisplay, attribute "aria-haspopup" "true" ]
+                (A.icon treeIcon :: List.map (\( _, ic, _ ) -> A.icon ic) metrics)
             , div [ class "dropdown-menu" ]
                 [ div [ class "dropdown-content" ]
-                    (List.map
-                        (\( metric, ic, label ) ->
-                            button [ class "dropdown-item", type_ "button", attribute "data-metric" metric ] [ A.icon1 ic label ]
-                        )
-                        metrics
+                    (List.map (viewItem "data-layout") layouts
+                        ++ [ div [ class "metrics" ]
+                                (hr [ class "dropdown-divider" ] []
+                                    :: div [ class "px-3 py-1 is-size-7 has-text-weight-semibold is-weak" ] [ text T.sizeBy ]
+                                    :: List.map (viewItem "data-metric") metrics
+                                )
+                           ]
                     )
                 ]
             ]

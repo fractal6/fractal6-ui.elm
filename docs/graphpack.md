@@ -1,7 +1,8 @@
 # Graphpack canvas
 
-The interactive circle-packing chart of an organisation, shown on the Overview
-page (`src/Org/Overview.elm`). It is a plain-canvas app living outside Elm:
+The interactive chart of an organisation (circle packing, or a node-link tree, see
+[Layouts](#layouts)), shown on the Overview page (`src/Org/Overview.elm`). It is a
+plain-canvas app living outside Elm:
 
 - `assets/js/graphpack_d3.js` — the whole app (`GraphPack` object): layout, rendering, motion, hit-testing.
 - `assets/js/ports.js` — the Elm bridge (`*_GRAPHPACK` actions, one `GraphPack` instance per session).
@@ -29,6 +30,48 @@ selects what sizes the nodes:
 - `tensions` — accumulated open tensions: a role weighs `tensionRoleWeight` + its
   `n_open_tensions`, a circle adds its own to its children's area (root excluded).
 
+### Layouts
+
+`nodeLayout` (same `#canvasMetric` dropdown, kept in `localStorage.graphpack_layout`)
+selects how the hierarchy is laid out:
+
+- `pack` (default) — the circle packing described in this document.
+- `tree` — a radial node-link tree (`treeGraph`, `d3.tree`): root at the center, one ring
+  per depth, parent-child links (`drawLinks`). The metric is ignored, so its items and the
+  reverse toggle are hidden: nodes are sized by type, and a circle grows with the logarithm of
+  the number of nodes under it (`treeCircleGrowth`, capped by `treeCircleMax`), as far as the room around it allows (its siblings step aside for it). The rings are ellipses of the canvas
+  aspect, so the tree fills the whole canvas (re-laid out when a resize changes that aspect); the most crowded ones
+  set the scale, the room left on the others goes to the circles.
+
+Both give every node an `x, y, r`, so the renderer, the fading (see [Rendering](#rendering)),
+the motion (switching morphs one layout into the other) and the ports are shared. What
+differs in the tree layout (`isTree`):
+
+- Every node is drawn, where the packing only draws around the focused node.
+- Zooming fits the box enclosing the zoomed subtree (`node.view`), not the node itself.
+- The view also moves like a map: the wheel zooms around the pointer (and captures the page
+  scroll over the canvas), grabbing the background or the focused node pans (mouse and pen
+  only, touch keeps the page scroll). Any navigation fits the view again, a background click
+  at the root included.
+- Every node is hittable, as every node is drawn: any node is one click away;
+  the focused node and the background lead to the parent. The hover stays on its node
+  across the gaps.
+- Names are drawn next to the nodes, for every node where one fits (`drawTreeNames`): placed
+  greedily by relevance, the focused node first (never above it, where its tooltip sits),
+  abbreviated as in the packing when hemmed in, skipped otherwise.
+  Long names are cut (`treeNameWidth`) at the whole tree view, less as the view zooms in
+  (the short cut stays the fallback where the longer one does not fit). The nodes up to one
+  canvas size around it are placed too, last, and drawn once fully in it. During a pan, a
+  resizer grip drag, the re-layout following a resize and a focus change that neither moves
+  nor zooms the view (a role of the zoomed node: only fading), the names of the last frame at
+  rest (`treeNames`) follow their node on the same side instead of being placed again (they
+  would blink or switch sides); they are re-placed on release. During a zoom motion, only
+  the focused node and the zoomed node's children are named.
+
+A bare root (no circle nor role under it, membership roles aside) stays packed whatever `nodeLayout`, and the
+`#canvasMetric` dropdown is hidden: the in-circle action cards need the circle, and without
+the selector there would be no way out of the tree.
+
 ### Update payload and identity
 
 `DRAW_GRAPHPACK` receives `{ data, focusid, nodeRenames }`: a complete snapshot plus
@@ -44,14 +87,19 @@ the node (a role), which is the sole rights-impacting change.
 
 Single visible canvas (`#canvasOrga`). The backing store is scaled by
 `devicePixelRatio` (`sizeDom`); drawing and hit-testing stay in CSS pixels through the
-context transform. Each frame `drawCanvas` clears and draws two zones split at the
-focused node:
+context transform. Each frame `drawCanvas` clears the canvas and `drawCurrent` paints the
+nodes with their own `node.opacity`, parents first. That opacity is animated by
+`startMotion`, towards the same target in both layouts:
 
-- `drawOutside` — up to 2 ancestors and the focused node's siblings, dimmed.
-- `drawInside` — the focused subtree, at most 3 levels deep.
+- 0 — not in `visibleNodes()`. The packing shows the focused node's parent and
+  grandparent, its siblings, and its subtree at most 3 levels deep; the tree shows every node.
+- 1 — in the zoomed subtree. A focused leaf zooms on its parent, so that parent and the
+  leaf's siblings are in it.
+- `dimOpacity` — the other visible nodes.
 
 `drawNode` projects pack coordinates through `zoomCtx`; names, hover borders and the
-tooltip are drawn on top. Colors come from CSS variables (`computeCircleColorRange`).
+tooltip are drawn on top. The fills being translucent, a border cannot be painted over:
+a hover change repaints the frame. Colors come from CSS variables (`computeCircleColorRange`).
 Roles linked to a user draw their avatar under the name, and
 hovering it opens the user card (see [avatars.md](avatars.md)).
 
@@ -79,8 +127,10 @@ split between the two Bulma columns. Sizes are not persisted. The `#overview` ro
 
 ## Hit-testing
 
-`getNodeUnderPointer` is purely geometric: it inverts the `zoomCtx` transform and walks
-the hierarchy downward (`nodeContains`), mirroring the render rules.
+`getNodeUnderPointer` is purely geometric and shared by both layouts: it inverts the
+`zoomCtx` transform and returns the deepest drawn node (`opacity > 0`) containing the
+point (`nodeContains`). `getAvatarUnderPointer` is shared the same way: the role whose
+avatar disc (`node.ctx.avatar`, set only when drawn in the last frame) contains the point.
 
 Do not replace this with hidden-canvas pixel picking (`getImageData`): browsers with
 fingerprinting protection (Brave, Firefox `resistFingerprinting`) add noise to canvas
@@ -130,7 +180,7 @@ move modal for its own `domid`.
 
 ## Tests
 
-- `tests/Js/graphpackHitTest.test.js` — geometric hit-testing (depth caps, sibling stop level, role factors, transform inversion), avatar disc and redraw coalescing.
-- `tests/Js/graphpackPorts.test.js` — the real canvas renderer with controlled D3 timers: packing, focus/move mapping, motion, tooltip, resize, cleanup, cards placement.
+- `tests/Js/graphpackHitTest.test.js` — geometric hit-testing of drawn nodes (depth caps, sibling stop level, role factors, transform inversion, tree layout, drop targets), avatar disc and redraw coalescing.
+- `tests/Js/graphpackPorts.test.js` — the real canvas renderer with controlled D3 timers: packing, fading, tree layout (rings, wheel zoom, pan), focus/move mapping, motion, tooltip, resize, cleanup, cards placement, avatar hit test.
 - `tests/Elm/GraphTest.elm` — subtree discovery, atomic moves, rename payloads, counter shift, `nid2eid`/`nodeIdCodec` roundtrip, drag-modal activation, tooltip menu nesting.
 - `tests/Elm/ShapesTest.elm` — quarter-disc path geometry.

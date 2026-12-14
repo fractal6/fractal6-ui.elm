@@ -274,7 +274,7 @@
     }
 }
 
-// Size metric dropdown (icon-only trigger), styled as the #canvasButtons buttons
+// Display dropdown: layout and size metric (icon-only trigger), styled as the #canvasButtons buttons
 #canvasMetric {
     position: absolute;
 
@@ -282,15 +282,22 @@
         color: var(--text-strong);
         i { display: none; }
     }
-    // Trigger icon follows the current metric (data-metric set by JS)
-    &[data-metric="children"] .button .icon-circle,
-    &[data-metric="tensions"] .button .icon-trending-up {
+    // Trigger icon follows the current metric, or the tree layout which ignores it (data-* set by JS)
+    &[data-layout="pack"][data-metric="children"] .button .icon-circle,
+    &[data-layout="pack"][data-metric="tensions"] .button .icon-trending-up,
+    &[data-layout="tree"] .button .icon-share {
         display: inline-block;
     }
-    // ...and so does the highlighted item
+    // ...and so do the highlighted items
+    &[data-layout="pack"] [data-layout="pack"],
+    &[data-layout="tree"] [data-layout="tree"],
     &[data-metric="children"] [data-metric="children"],
     &[data-metric="tensions"] [data-metric="tensions"] {
         color: var(--link);
+    }
+    // The tree layout sizes the nodes by type only
+    &[data-layout="tree"] .metrics {
+        display: none;
     }
 
     .dropdown-item {
@@ -298,7 +305,8 @@
         text-align: left;
     }
 
-    // The tensions metric ignores the depth: nothing to reverse
+    // The tensions metric and the tree layout ignore the depth: nothing to reverse
+    &[data-layout="tree"] ~ #canvasButtons .buttonToggle,
     &[data-metric="tensions"] ~ #canvasButtons .buttonToggle {
         display: none;
     }

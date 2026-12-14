@@ -6,9 +6,14 @@
 
 import { GraphPack } from '../../assets/js/graphpack_d3.js';
 
-// Build a d3-hierarchy-like node (only the fields hit-testing reads).
+// Build a d3-hierarchy-like node (only the fields and methods hit-testing reads).
 function mkNode(data, x, y, r, depth, children) {
-    const n = { data, x, y, r, depth };
+    const n = {
+        data, x, y, r, depth,
+        ancestors() { const a = []; for (let p = this; p; p = p.parent) a.push(p); return a },
+        // Breadth-first, as d3
+        descendants() { const q = [this]; for (let i = 0; i < q.length; i++) q.push(...(q[i].children || [])); return q },
+    };
     if (children && children.length) {
         n.children = children;
         children.forEach(c => { c.parent = n });
@@ -42,11 +47,16 @@ function mkGraph() {
     return { root, circleA, circleC, circleD, circleE, circleF, circleG, roleB };
 }
 
-// GraphPack instance with an identity canvas->graph transform (mouseX == gx).
+// GraphPack instance with an identity canvas->graph transform (mouseX == gx),
+// at rest: drawn nodes have a positive opacity (1 here, dimming does not matter), the others 0, as startMotion sets them.
 function mkGp(g, focus) {
     const gp = Object.create(GraphPack);
     gp.rootNode = g.root;
     gp.focusedNode = focus;
+    gp.isTree = false;
+    gp.nodes = g.root.descendants();
+    const visible = new Set(gp.visibleNodes());
+    gp.nodes.forEach(n => { n.opacity = visible.has(n) ? 1 : 0 });
     gp.centerX = 0;
     gp.centerY = 0;
     gp.nodeOffsetY = 0;
@@ -82,11 +92,18 @@ describe('getNodeUnderPointer (geometric hit-testing)', () => {
         expect(gp.getNodeUnderPointer(null, at(50, 100))).toBe(g.circleE);
     });
 
-    test('outside the focused subtree, stops at the siblings level (mirrors drawOutside)', () => {
+    test('outside the focused subtree, stops at the siblings level (drawn nodes only)', () => {
         const g = mkGraph();
         const gp = mkGp(g, g.circleC);
         // pointer in circleG (d3), child of sibling circleF: only circleF is drawn
         expect(gp.getNodeUnderPointer(null, at(85, 100))).toBe(g.circleF);
+    });
+
+    test('never returns a node that is not drawn, even deeper: its drawn ancestor instead', () => {
+        const g = mkGraph();
+        const gp = mkGp(g, g.circleC);
+        g.circleE.opacity = 0;
+        expect(gp.getNodeUnderPointer(null, at(50, 100))).toBe(g.circleD);
     });
 
     test('applies the role rayon factor', () => {
@@ -105,6 +122,22 @@ describe('getNodeUnderPointer (geometric hit-testing)', () => {
         gp.zoomCtx = { centerX: 100, centerY: 100, scale: 2 };
         // graph point (50,100) -> canvas ((50-100)*2+500, (100-100)*2+300)
         expect(gp.getNodeUnderPointer(null, at(400, 300))).toBe(g.circleD);
+    });
+
+    test('tree layout: picks any node whatever the focus, dimmed ones included, and nothing in the gaps', () => {
+        const deep = role(30, 100, 5, 2, 'Peer');
+        const a = circle(60, 100, 10, 1, [deep]);
+        const b = role(150, 100, 10, 1, 'Peer');
+        const root = circle(100, 100, 10, 0, [a, b]);
+        const gp = mkGp({ root }, b);
+        gp.isTree = true;
+        // Every node is drawn in the tree, those outside the zoomed subtree dimmed
+        [root, b].forEach(n => { n.opacity = 1 });
+        [a, deep].forEach(n => { n.opacity = GraphPack.dimOpacity });
+        expect(gp.getNodeUnderPointer(null, at(31, 101))).toBe(deep);
+        expect(gp.getNodeUnderPointer(null, at(100, 100))).toBe(root);
+        expect(gp.getNodeUnderPointer(null, at(80, 100))).toBeUndefined();
+        expect(gp.getNodeUnderPointer(null, at(159.8, 100))).toBeUndefined(); // role rayon factor
     });
 
     test('returns undefined when the graph is not initialized', () => {
@@ -143,6 +176,15 @@ describe('getDropTarget (drag-and-drop move)', () => {
         const gp = mkGp(g, g.root);
         gp.dragCandidate = { node: g.circleF };
         expect(gp.getDropTarget(null, at(150, 100))).toBeNull();
+    });
+
+    test('rejects a circle that is not drawn (uncle subtree, outside the zoomed circle)', () => {
+        const g = mkGraph();
+        // focus circleG: drawn are circleA, circleF and circleG. Pointer in the uncle circleC (and
+        // its descendants), outside circleF: the drawn circleA is the target, not a hidden circle.
+        const gp = mkGp(g, g.circleG);
+        gp.dragCandidate = { node: g.circleG };
+        expect(gp.getDropTarget(null, at(50, 100))).toBe(g.circleA);
     });
 
     test('returns null outside the graph', () => {
@@ -195,20 +237,6 @@ describe('avatars', () => {
         expect(gp.getAvatarUnderPointer(at(150, 100))).toBeNull(); // role, off the disc
         gp.motion = {};
         expect(gp.getAvatarUnderPointer(at(150, 110))).toBeNull(); // paused during motion
-    });
-
-    test('avatar disc of a role one level below, only when the zoomed node is focused', () => {
-        const g = mkGraph();
-        const roleX = role(60, 120, 10, 2, 'Peer');
-        g.circleA.children.push(roleX);
-        roleX.parent = g.circleA;
-        roleX.data.first_link = { username: 'alice', avatar: { id: '0x2b' } };
-        roleX.ctx = { centerX: 60, centerY: 120, rayon: 9.5, avatar: { x: 60, y: 120, r: 7 } };
-        const gp = mkGp(g, g.root);
-        gp.zoomedNode = g.root;
-        expect(gp.getAvatarUnderPointer(at(62, 121))).toBe(roleX);
-        gp.focusedNode = g.roleB; // role focused: zoomed on its parent, nested subtrees not drawn
-        expect(gp.getAvatarUnderPointer(at(62, 121))).toBeNull();
     });
 
     test('one redraw for N decoded avatars', () => {

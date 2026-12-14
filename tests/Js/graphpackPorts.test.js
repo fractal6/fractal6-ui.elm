@@ -24,6 +24,7 @@ function canvasDom() {
         <div><div id="canvasParent"><canvas id="canvasOrga"></canvas>
             <div id="canvasButtons"></div><div id="canvasResizer"></div>
             <div id="canvasMetric"><button></button><div class="dropdown-menu">
+                <button class="dropdown-item" data-layout="pack"></button><button class="dropdown-item" data-layout="tree"></button>
                 <button class="dropdown-item" data-metric="children"></button><button class="dropdown-item" data-metric="tensions"></button>
             </div></div>
             <div id="nodeTooltip" data-event-tension="doTension" data-event-action="doAction">
@@ -31,9 +32,9 @@ function canvasDom() {
             </div>
         </div></div><div><div id="nextToChart"></div></div>`;
     Object.defineProperty(document.getElementById('canvasParent'), 'offsetWidth', { value: 600 });
-    const ctx = Object.fromEntries(['setTransform', 'fillRect', 'beginPath', 'fill', 'stroke', 'setLineDash', 'fillText', 'save', 'restore', 'clip', 'drawImage', 'moveTo', 'arcTo', 'bezierCurveTo', 'closePath']
+    const ctx = Object.fromEntries(['setTransform', 'fillRect', 'beginPath', 'fill', 'stroke', 'setLineDash', 'fillText', 'save', 'restore', 'clip', 'drawImage', 'moveTo', 'lineTo', 'arcTo', 'bezierCurveTo', 'closePath', 'strokeText']
         .map(name => [name, jest.fn()]));
-    ctx.measureText = text => ({ width: text.length * 10 });
+    ctx.measureText = jest.fn(text => ({ width: text.length * 10 }));
     ctx.arc = jest.fn((x, y, r) => {
         if (![x, y, r].every(Number.isFinite) || r < 0) throw new Error('Invalid circle geometry');
     });
@@ -159,11 +160,325 @@ test('the tensions metric selector persists and sizes nodes by their accumulated
     const before = r('org#none');
     actions.DRAW_GRAPHPACK(app, session, payload(data.map(n => n.nameid === 'org#none' ? open(n, 20) : n)));
     expect(r('org#none')).toBeGreaterThan(before);
+    // ... but not the tree, which ignores the metric: it keeps its nodes and the view the user reached
+    const packed = r('org#none');
+    menu.querySelector('[data-layout="tree"]').click();
+    gp.$canvas.dispatchEvent(new WheelEvent('wheel', { clientX: 100, clientY: 100, deltaY: -100, cancelable: true }));
+    const nodes = gp.nodes, places = geometries(), viewport = gp.viewport;
+    actions.DRAW_GRAPHPACK(app, session, payload(data.map(n => n.nameid === 'org#none' ? open(n, 40) : n)));
+    expect(gp.nodes).toBe(nodes);
+    expect(geometries()).toEqual(places);
+    expect(gp.viewport).toBe(viewport);
+    // The packing is back with the fresh counts
+    menu.querySelector('[data-layout="pack"]').click();
+    expect(r('org#none')).toBeGreaterThan(packed);
 
     actions.DRAW_GRAPHPACK(app, session, payload(data));
     menu.querySelector('[data-metric="children"]').click();
     expect(localStorage.getItem('graphpack_metric')).toBe('children');
     expect(geometries()).toEqual(byChildren);
+});
+
+test('the tree layout selector persists, spreads the nodes on rings and navigates the focused subtree', () => {
+    const roles = (id, n) => Array.from({ length: n }, (_, i) => role(`${id}#r${i}`, parent(id)));
+    const data = [
+        circle('org', null), ...roles('org', 2),
+        ...['org#a', 'org#b', 'org#c'].flatMap(id => [circle(id, parent('org')), ...roles(id, 6)]),
+        circle('org#sub', parent('org#a')), ...roles('org#sub', 3),
+    ];
+    const { gp, app, ctx } = graph(data, 'org');
+    reduced = true;
+    const menu = document.getElementById('canvasMetric');
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    // Canvas box of the drawn nodes, which must fit in the canvas
+    const drawnBox = nodes => {
+        gp.drawCanvas();
+        const box = [
+            Math.min(...nodes.map(n => n.ctx.centerX - n.ctx.rayon)), Math.min(...nodes.map(n => n.ctx.centerY - n.ctx.rayon)),
+            Math.max(...nodes.map(n => n.ctx.centerX + n.ctx.rayon)), Math.max(...nodes.map(n => n.ctx.centerY + n.ctx.rayon)),
+        ];
+        expect(Math.min(...box.slice(0, 2))).toBeGreaterThanOrEqual(0);
+        expect(box[2]).toBeLessThanOrEqual(gp.width);
+        expect(box[3]).toBeLessThanOrEqual(gp.height);
+        return box
+    };
+    const pointer = (type, { x, y }) => {
+        const s = gp.zoomCtx.scale;
+        gp.$canvas.dispatchEvent(new MouseEvent(type, { clientX: (x - gp.zoomCtx.centerX) * s + gp.centerX, clientY: (y - gp.zoomCtx.centerY) * s + gp.centerY, button: 0 }));
+    };
+
+    menu.querySelector('[data-layout="tree"]').click();
+    expect(menu.dataset.layout).toBe('tree');
+    expect(localStorage.getItem('graphpack_layout')).toBe('tree');
+    // Nodes never overlap, each one a ring (an ellipse of the canvas aspect) further than its parent.
+    const root = gp.rootNode, a = gp.nodesDict['org#a'], b = gp.nodesDict['org#b'];
+    const [sx, sy] = [Math.max(gp.width / gp.height, 1), Math.max(gp.height / gp.width, 1)];
+    const ring = n => Math.hypot((n.x - root.x) / sx, (n.y - root.y) / sy);
+    gp.nodes.forEach((n, i) => gp.nodes.slice(i + 1).forEach(m => expect(dist(n, m)).toBeGreaterThan(n.r + m.r)));
+    gp.nodes.forEach(n => {
+        if (n.parent) expect(ring(n)).toBeGreaterThan(ring(n.parent));
+        gp.nodes.filter(m => m.depth === n.depth).forEach(m => expect(ring(m)).toBeCloseTo(ring(n)));
+        expect(n.opacity).toBe(1);
+    });
+    // The whole tree fits the canvas and fills its height.
+    const [, y0, , y1] = drawnBox(gp.nodes);
+    expect(y1 - y0).toBeGreaterThan(0.85 * gp.height);
+    const scale = gp.zoomCtx.scale;
+
+    // Names go where they fit: the circles first, never over another name nor over a node (small far roles aside).
+    ctx.fillText.mockClear();
+    ctx.measureText.mockClear();
+    gp.drawCanvas();
+    // Their widths are measured once, not on every frame
+    expect(ctx.measureText).not.toHaveBeenCalled();
+    const names = ctx.fillText.mock.calls.map(([text, x, y]) =>
+        ({ text, x0: x - text.length * 5, x1: x + text.length * 5, y0: y - gp.fontsizeTree / 2, y1: y + gp.fontsizeTree / 2 }));
+    expect(names.map(n => n.text)).toEqual(expect.arrayContaining(['org', 'org#a', 'org#b', 'org#c', 'org#sub']));
+    names.forEach((n, i) => {
+        names.slice(i + 1).forEach(m => expect(n.x0 >= m.x1 || m.x0 >= n.x1 || n.y0 >= m.y1 || m.y0 >= n.y1).toBe(true));
+        gp.nodes.filter(m => m.data.type_ === 'Circle' || m.ctx.rayon >= gp.treeNameMinRayon).forEach(({ ctx: c }) => expect(Math.hypot(c.centerX - Math.max(n.x0, Math.min(c.centerX, n.x1)), c.centerY - Math.max(n.y0, Math.min(c.centerY, n.y1))))
+            .toBeGreaterThanOrEqual(c.rayon));
+    });
+
+    // The focused node is named too, before the others, on any side but the top one, its tooltip's ('org#sub' lies above its parent).
+    for (const id of ['org', 'org#a', 'org#b', 'org#c', 'org#sub']) {
+        gp.zoomToNode(id);
+        ctx.fillText.mockClear();
+        gp.drawCanvas();
+        const [text, , y] = ctx.fillText.mock.calls[0];
+        expect(text).toBe(id);
+        expect(y).toBeGreaterThanOrEqual(gp.focusedNode.ctx.centerY);
+    }
+
+    // Focus: the viewport fits the subtree, the rest of the tree stays drawn but dimmed.
+    gp.zoomToNode('org#a');
+    expect(gp.zoomCtx.scale).toBeGreaterThan(scale);
+    drawnBox(a.descendants());
+    a.descendants().forEach(n => expect(n.opacity).toBe(1));
+    [root, b, ...b.children].forEach(n => expect(n.opacity).toBe(gp.dimOpacity));
+
+    // The hover stays on its node across the gaps.
+    const gap = { x: (a.x + a.children[0].x) / 2, y: (a.y + a.children[0].y) / 2 };
+    pointer('pointermove', b);
+    pointer('pointermove', gap);
+    expect(gp.hoveredNode).toBe(b);
+    // Any node is one click away; the focused one and the background lead to the parent.
+    for (const [point, target] of [[b, 'org#b'], [gap, 'org'], [gp.nodesDict['org#sub'], 'org#sub'], [a, 'org']]) {
+        pointer('pointerdown', point);
+        pointer('pointerup', point);
+        expect(app.ports.nodeClickedFromJs.send).toHaveBeenLastCalledWith(target);
+    }
+
+    // Back to the packing: children are enclosed in their parent again.
+    menu.querySelector('[data-layout="pack"]').click();
+    expect(gp.isTree).toBe(false);
+    gp.nodes.filter(n => n.parent).forEach(n => expect(dist(n, n.parent) + n.r).toBeLessThanOrEqual(n.parent.r + 1e-9));
+});
+
+test('the tree layout zooms with the wheel around the pointer, pans by its background and follows the canvas aspect', () => {
+    const roles = (id, n) => Array.from({ length: n }, (_, i) => role(`${id}#r${i}`, parent(id)));
+    const data = [circle('org', null), ...['org#a', 'org#b'].flatMap(id => [circle(id, parent('org')), ...roles(id, 4)])];
+    const { gp, app, ctx } = graph(data, 'org');
+    reduced = true;
+    document.querySelector('#canvasMetric [data-layout="tree"]').click();
+    const canvas = gp.$canvas, root = gp.rootNode, a = gp.nodesDict['org#a'];
+    const texts = () => ctx.fillText.mock.calls.map(([text]) => text);
+    const screen = n => (gp.drawCanvas(), [n.ctx.centerX, n.ctx.centerY]);
+    const ptr = (type, x, y) => canvas.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0 }));
+    const wheel = (x, y, deltaY) => {
+        const e = new WheelEvent('wheel', { clientX: x, clientY: y, deltaY, cancelable: true });
+        canvas.dispatchEvent(e);
+        return e
+    };
+    const fitted = [...gp.viewport];
+
+    // Grabbing the background pans the view, without navigating
+    const [rx, ry] = screen(root);
+    expect(gp.getNodeUnderPointer(null, { mouseX: 2, mouseY: 2 })).toBeUndefined();
+    ctx.fillText.mockClear();
+    gp.drawCanvas();
+    const atRest = ctx.fillText.mock.calls.map(([text, x, y]) => [text, x + 30, y + 20]);
+    expect(texts()).toContain('Role');
+    ptr('pointerdown', 2, 2);
+    ctx.fillText.mockClear();
+    ptr('pointermove', 32, 22);
+    // ... the names, the far ones too, keep their side and follow their node meanwhile
+    expect(ctx.fillText.mock.calls.map(([text, x, y]) => [text, x, y])).toEqual(atRest.map(([text, x, y]) => [text, expect.closeTo(x), expect.closeTo(y)]));
+    ptr('pointerup', 32, 22);
+    expect(screen(root)[0]).toBeCloseTo(rx + 30);
+    expect(screen(root)[1]).toBeCloseTo(ry + 20);
+    expect(app.ports.nodeClickedFromJs.send).not.toHaveBeenCalled();
+    // At the root, a background click fits the view back
+    ptr('pointerdown', 2, 2);
+    ptr('pointerup', 2, 2);
+    expect(gp.viewport).toEqual(fitted);
+    // ... and starts no motion when it already is
+    app.ports.nodeHoveredFromJs.send.mockClear();
+    ptr('pointerdown', 2, 2);
+    ptr('pointerup', 2, 2);
+    expect(app.ports.nodeHoveredFromJs.send).not.toHaveBeenCalled();
+
+    // The wheel zooms around the pointer and does not scroll the page
+    const [ax, ay] = screen(a), ar = a.ctx.rayon, unit = () => a.ctx.rayon * gp.treeUnit / a.r;
+    expect(wheel(ax, ay, -100).defaultPrevented).toBe(true);
+    expect(screen(a)[0]).toBeCloseTo(ax);
+    expect(screen(a)[1]).toBeCloseTo(ay);
+    expect(a.ctx.rayon).toBeGreaterThan(ar);
+    // ... within bounds: a circle node, the whole tree at half its fitted size
+    for (let i = 0; i < 50; i++) wheel(ax, ay, -100);
+    expect(unit()).toBeCloseTo(2 * gp.rayon / (gp.treeZoomMax * gp.treeZoomFactor));
+    for (let i = 0; i < 100; i++) wheel(ax, ay, 100);
+    expect(gp.viewport[2]).toBeCloseTo(2 * fitted[2]);
+
+    // A resize leaving the canvas shape as is keeps the layout and the view
+    const view = [...gp.viewport], places = gp.nodes.map(geometry);
+    gp.resizeMe();
+    expect(gp.viewport).toEqual(view);
+    expect(gp.nodes.map(geometry)).toEqual(places);
+    // A taller canvas re-lays the rings out to its aspect
+    const span = () => [Math.max(...gp.nodes.map(n => n.x)) - Math.min(...gp.nodes.map(n => n.x)), Math.max(...gp.nodes.map(n => n.y)) - Math.min(...gp.nodes.map(n => n.y))];
+    expect(span()[0]).toBeGreaterThan(span()[1]);
+    gp.userHeight = 1200;
+    // ... the names following their node meanwhile, instead of blinking
+    reduced = false;
+    ctx.fillText.mockClear();
+    gp.drawCanvas();
+    const named = texts().length;
+    ctx.fillText.mockClear();
+    gp.resizeMe();
+    expect(gp.motion.keepNames).toBe(true);
+    expect(texts().length).toBe(named);
+    gp.stepMotion(1);
+    expect(gp.motion).toBeNull();
+    expect(span()[1]).toBeGreaterThan(span()[0]);
+});
+
+test('the tree layout keeps the names of a focus change that neither moves nor zooms the view', () => {
+    const roles = (id, n) => Array.from({ length: n }, (_, i) => role(`${id}#r${i}`, parent(id)));
+    const data = [circle('org', null), ...roles('org', 2), ...['org#a', 'org#b'].flatMap(id => [circle(id, parent('org')), ...roles(id, 4)])];
+    const { gp, ctx } = graph(data, 'org');
+    reduced = true;
+    document.querySelector('#canvasMetric [data-layout="tree"]').click();
+    reduced = false;
+    const texts = () => ctx.fillText.mock.calls.map(([text]) => text).sort();
+    ctx.fillText.mockClear();
+    gp.drawCanvas();
+    const atRest = texts();
+    expect(atRest).toContain('Role');
+    // A role of the zoomed node: same view, same nodes
+    ctx.fillText.mockClear();
+    gp.zoomToNode('org#r0');
+    expect(gp.motion.keepNames).toBe(true);
+    expect(texts()).toEqual(atRest);
+    gp.stepMotion(1);
+    // A circle: the view zooms on it, only its children and itself are named meanwhile
+    gp.zoomToNode('org#a');
+    expect(gp.motion.keepNames).toBe(false);
+    gp.stepMotion(1);
+});
+
+test('the tree layout cuts the long names at the whole tree view, less as the view zooms in', () => {
+    const name = 'Infrastructure and ops';
+    const data = [
+        circle('org', null), circle('org#a', parent('org')), circle('org#b', parent('org')),
+        circle('org#sub', parent('org#a')), { ...circle('org#long', parent('org#sub')), name },
+    ];
+    const { gp, ctx } = graph(data, 'org');
+    reduced = true;
+    gp.setNodeLayout('tree');
+    const drawn = () => {
+        ctx.fillText.mockClear();
+        gp.drawCanvas();
+        return ctx.fillText.mock.calls.map(([text]) => text).find(text => text.startsWith('Infra'))
+    };
+    const zoom = () => gp.rootNode.view.r * gp.treeZoomFactor / gp.viewport[2];
+
+    expect(zoom()).toBeCloseTo(1);
+    expect(drawn()).toBe('Infrastruct…');
+    // The longer cut does not fit yet (canvas edge): the whole tree one stands in, before the abbreviation
+    gp.zoomToNode('org#a');
+    expect(zoom()).toBeGreaterThan(1);
+    expect(drawn()).toBe('Infrastruct…');
+    gp.zoomToNode('org#sub');
+    expect(drawn()).toBe(name);
+});
+
+test('the tree layout grows the circles with their content into the room around them, the other nodes keep their type size', () => {
+    const roles = (id, n) => Array.from({ length: n }, (_, i) => role(`${id}#r${i}`, parent(id)));
+    const subs = id => [`${id}s0`, `${id}s1`].flatMap(s => [circle(s, parent(id)), ...roles(s, 4)]);
+    const big = [circle('org', null), circle('org#empty', parent('org')),
+        ...Array.from({ length: 8 }, (_, i) => `org#c${i}`).flatMap(id => [circle(id, parent('org')), ...subs(id), ...roles(id, 8)])];
+    const small = [circle('org', null), ...roles('org', 2), ...['org#a', 'org#b'].flatMap(id => [circle(id, parent('org')), ...roles(id, 3)])];
+    const tree = data => {
+        const { gp } = graph(data, 'org');
+        reduced = true;
+        gp.setNodeLayout('tree');
+        return gp
+    };
+    // Wanted radius: logarithmic in the number of nodes, capped
+    const log = n => 1 + gp.treeCircleGrowth * Math.log(n.descendants().length);
+    const wanted = n => Math.min(log(n), gp.treeCircleMax);
+
+    let gp = tree(big);
+    const unit = gp.treeUnit, gap = gp.treeGap * unit;
+    gp.nodes.forEach((n, i) => gp.nodes.slice(i + 1).forEach(m => expect(Math.hypot(n.x - m.x, n.y - m.y)).toBeGreaterThanOrEqual(n.r + m.r + gap - 1e-9)));
+    gp.nodes.forEach(n => {
+        if (n.children) {
+            // None is left without room (the last circle of the root is next to a leaf), never beyond its content nor its parent
+            expect(n.r).toBeGreaterThan(1.2 * unit);
+            expect(n.r).toBeLessThanOrEqual(Math.min(wanted(n) * unit, n.parent?.r ?? Infinity) + 1e-9);
+        } else expect(n.r).toBeCloseTo(n.data.type_ === 'Circle' ? unit : gp.treeRoleRayon * unit);
+    });
+    // The root has all the room it wants, which is the cap (3.5 units for 154 nodes otherwise); so do its
+    // circles, the one next to a leaf nearly.
+    expect(log(gp.rootNode)).toBeGreaterThan(gp.treeCircleMax);
+    expect(gp.rootNode.r).toBeCloseTo(gp.treeCircleMax * unit);
+    gp.rootNode.children.filter(n => n.children).forEach(n => expect(n.r).toBeGreaterThan(0.75 * wanted(n) * unit));
+    // ... and the whole tree still fits the canvas
+    gp.drawCanvas();
+    gp.nodes.forEach(({ ctx: c }) => {
+        expect(Math.min(c.centerX, c.centerY) - c.rayon).toBeGreaterThanOrEqual(0);
+        expect(c.centerX + c.rayon).toBeLessThanOrEqual(gp.width);
+        expect(c.centerY + c.rayon).toBeLessThanOrEqual(gp.height);
+    });
+
+    // A small org has no room to spare: its circles stay close to the others
+    gp = tree(small);
+    gp.nodes.filter(n => n.children).forEach(n => expect(n.r).toBeLessThan(1.5 * gp.treeUnit));
+});
+
+test('a bare root stays packed without the display selector, until it gets a role or a circle', () => {
+    const bare = [circle('org', null), ...['Guest', 'Pending', 'Retired'].map(t => ({ ...role(`org#${t}`, parent('org')), role_type: t }))];
+    const { gp } = graph([circle('org', null)], 'org');
+    reduced = true;
+    const menu = document.getElementById('canvasMetric');
+    const hidden = () => menu.classList.contains('is-invisible');
+    gp.setNodeLayout('tree'); // as kept from another org
+    expect(gp.isTree).toBe(false);
+    expect(gp.rootNode.r).toBe(gp.rayon);
+    expect(hidden()).toBe(true);
+    // Membership roles do not count, and placing the buttons does not reveal it
+    gp.resetGraphPack(bare, 'org');
+    gp.drawButtons();
+    expect(gp.isTree).toBe(false);
+    expect(hidden()).toBe(true);
+    // A circle counts
+    gp.resetGraphPack([...bare, circle('org#a', parent('org'))], 'org');
+    expect(gp.isTree).toBe(true);
+    expect(hidden()).toBe(false);
+    gp.resetGraphPack(bare, 'org');
+    expect(hidden()).toBe(true);
+    // A role brings the kept layout and the selector as well, once the buttons are placed
+    gp.$canvasButtons.classList.add('is-invisible');
+    gp.resetGraphPack([...bare, role('org#role', parent('org'))], 'org');
+    expect(gp.isTree).toBe(true);
+    expect(hidden()).toBe(true);
+    gp.drawButtons();
+    expect(hidden()).toBe(false);
+    gp.resetGraphPack(bare, 'org');
+    expect(gp.isTree).toBe(false);
+    expect(hidden()).toBe(true);
+    expect(gp.nodeLayout).toBe('tree');
 });
 
 test('sparse circles share a minimum footprint, and sizing ignores names', () => {
@@ -334,7 +649,7 @@ test('motion caches the old/new visible union and immediately settles nodes outs
     gp.motionTimer.tick(400);
 });
 
-test('static zoom keeps geometry and opacity untouched and reuses its sorted draw list', () => {
+test('static zoom keeps geometry untouched, fades only outside the zoomed subtree and reuses its sorted draw list', () => {
     const { gp } = graph(tree('org#a#role'), 'org');
     gp.zoomToNode('org#a');
     const { tracks, drawNodes, changingRadii } = gp.motion;
@@ -342,8 +657,10 @@ test('static zoom keeps geometry and opacity untouched and reuses its sorted dra
     expect(tracks.every(t => !t.geometry)).toBe(true);
     expect(drawNodes.map(n => n.r)).toEqual(drawNodes.map(n => n.r).sort((a, b) => b - a));
     const sort = jest.spyOn(drawNodes, 'sort');
+    const a = gp.nodesDict['org#a'];
     tracks.forEach(({ node }) => {
-        for (const key of ['x', 'y', 'r', 'opacity']) Object.defineProperty(node, key, { writable: false });
+        const keys = node.ancestors().includes(a) ? ['x', 'y', 'r', 'opacity'] : ['x', 'y', 'r'];
+        for (const key of keys) Object.defineProperty(node, key, { writable: false });
     });
     const roleNode = gp.nodesDict['org#a#role'];
     const ctx = roleNode.ctx;
@@ -398,6 +715,35 @@ test('moving a visible subtree beyond the new depth cap fades it rather than dro
     expect(drawn.indexOf(gp.rootNode)).toBeLessThan(drawn.indexOf(child));
     gp.motionTimer.tick(400);
     expect(child.opacity).toBe(0);
+});
+
+test.each([
+    // A circle: its subtree is opaque down to 3 levels; its parent, grandparent and siblings are dimmed
+    ['org#b', ['org#b', 'org#b#role', 'org#c', 'org#d', 'org#e'], ['org', 'org#a', 'org#a#role', 'org#s']],
+    // A leaf: the view zooms on its parent, opaque with its children; only the grandparent is dimmed
+    ['org#b#role', ['org#b', 'org#b#role', 'org#c'], ['org#a']],
+])('packing at rest, %s focused: the nodes outside the zoomed subtree are dimmed, the others painted with their opacity', (focusid, opaque, dimmed) => {
+    const data = [
+        circle('org', null), circle('org#z', parent('org')),
+        circle('org#a', parent('org')), role('org#a#role', parent('org#a')),
+        circle('org#s', parent('org#a')), role('org#s#role', parent('org#s')),
+        circle('org#b', parent('org#a')), role('org#b#role', parent('org#b')),
+        circle('org#c', parent('org#b')), circle('org#d', parent('org#c')), circle('org#e', parent('org#d')), circle('org#f', parent('org#e')),
+    ];
+    const { gp, ctx } = graph(data, 'org');
+    reduced = true;
+    gp.zoomToNode(focusid);
+    const opacity = id => opaque.includes(id) ? 1 : dimmed.includes(id) ? gp.dimOpacity : 0;
+    const ids = gp.nodes.map(n => n.data.nameid);
+    expect(gp.nodes.map(n => [n.data.nameid, n.opacity])).toEqual(ids.map(id => [id, opacity(id)]));
+    // Each drawn node is filled with its opacity, parents first; the hidden ones are not drawn
+    const fills = [], drawNode = gp.drawNode;
+    gp.drawNode = function (n) {
+        fills.push([n.data.nameid, ctx.globalAlpha]);
+        drawNode.call(this, n);
+    };
+    gp.drawCanvas();
+    expect(fills).toEqual(ids.filter(id => opacity(id) > 0).map(id => [id, opacity(id)]));
 });
 
 test('reduced motion applies exact layout and zoom endpoints synchronously, also when changed mid-flight', () => {
@@ -591,7 +937,7 @@ test('the role avatar has a minimum size: small roles drop their icon, then thei
     const draw = rayon => {
         ctx.fillText.mockClear();
         node.ctx = { centerX: 100, centerY: 100, rayon };
-        gp.drawRoleName(node, '');
+        gp.drawRoleName(node);
         const R = rayon * gp.roleInradius, { y, r } = node.ctx.avatar || {};
         return { texts: ctx.fillText.mock.calls.map(c => c[0]), nameY: ctx.fillText.mock.calls[0]?.[2], y, r, inside: (y - 100) / Math.SQRT2 + r <= R + 1e-9 };
     };
@@ -611,6 +957,38 @@ test('the role avatar has a minimum size: small roles drop their icon, then thei
     // Centered and overflowing, until wider than the role's packed circle: back to the name
     expect([over.texts, over.y, over.inside]).toEqual([[], 100, false]);
     expect([none.texts, none.r, none.nameY]).toEqual([['R'], undefined, 100]);
+});
+
+test('the avatar hit test only finds the discs drawn in the last frame, in both layouts', () => {
+    const linked = n => ({ ...n, first_link: { username: 'alice' } });
+    const data = [circle('org', null), circle('org#a', parent('org')), linked(role('org#a#role', parent('org#a'))), role('org##s', parent('org'))];
+    const { gp } = graph(data, 'org');
+    reduced = true;
+    const node = gp.nodesDict['org#a#role'];
+    const at = ({ x, y }) => ({ mouseX: x, mouseY: y });
+    // Packing, root focused: the avatar of a role nested in a child circle is drawn, from the first frame
+    const disc = node.ctx.avatar;
+    expect(disc).toBeDefined();
+    expect(gp.getAvatarUnderPointer(at(disc))).toBe(node);
+    // A sibling role focused: nested subtrees are no longer drawn, also after a hover repaint
+    gp.zoomToNode('org##s');
+    expect(gp.zoomedNode).not.toBe(gp.focusedNode);
+    expect(gp.getAvatarUnderPointer(at(disc))).toBeNull();
+    gp.drawNodeHover(gp.nodesDict['org#a'], false);
+    gp.drawNodeHover(gp.rootNode, false);
+    expect(gp.getAvatarUnderPointer(at(disc))).toBeNull();
+
+    // Tree layout: a pan moving the role off the canvas leaves no disc at its old place
+    gp.zoomToNode('org');
+    document.querySelector('#canvasMetric [data-layout="tree"]').click();
+    const treeNode = gp.nodesDict['org#a#role'], treeDisc = treeNode.ctx.avatar;
+    expect(gp.getAvatarUnderPointer(at(treeDisc))).toBe(treeNode);
+    const ptr = (type, x, y) => gp.$canvas.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0 }));
+    ptr('pointerdown', 2, 2);
+    ptr('pointermove', 2 + gp.width, 2);
+    ptr('pointerup', 2 + gp.width, 2);
+    expect(treeNode.ctx.centerX).toBeGreaterThan(gp.width);
+    expect(gp.getAvatarUnderPointer(at(treeDisc))).toBeNull();
 });
 
 test('role text is black or white from the fill brightness, toned and role-type fills included', () => {
@@ -717,6 +1095,29 @@ test('entry and rapid node-gap-node movement use the picked target without hidin
     expect(document.querySelector('#doTension > span').textContent).toBe(a.data.name);
 });
 
+test('packing: a hover change repaints the whole canvas, leaving no border behind', () => {
+    const { gp, ctx } = graph(tree('org#a#role').filter(n => n.type_ === 'Circle'), 'org');
+    const a = gp.nodesDict['org#a'], b = gp.nodesDict['org#b'];
+    const gap = { centerX: (a.ctx.centerX + b.ctx.centerX) / 2, centerY: (a.ctx.centerY + b.ctx.centerY) / 2 };
+    const move = point => {
+        ctx.fillRect.mockClear();
+        ctx.stroke.mockClear();
+        gp.$canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: point.centerX, clientY: point.centerY }));
+    };
+    move(a.ctx);
+    expect(gp.hoveredNode).toBe(a);
+    move(b.ctx);
+    expect(gp.hoveredNode).toBe(b);
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, gp.width, gp.height);
+    // The focus border and the hovered one
+    expect(ctx.stroke).toHaveBeenCalledTimes(2);
+    // Back on the focused node: only its border is left
+    move(gap);
+    expect(gp.hoveredNode).toBe(gp.focusedNode);
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, gp.width, gp.height);
+    expect(ctx.stroke).toHaveBeenCalledTimes(1);
+});
+
 test.each([[100, 160], [260, 240]])('tooltip handoff follows its actual rectangle at y=%s, including canvas offsets', (top, gapY) => {
     const { gp } = graph(tree('org#a#role'), 'org');
     const node = gp.nodesDict['org#a'];
@@ -757,6 +1158,26 @@ test('canvas-to-tooltip handoff and menu interaction retain their target until t
     actions.CLEAR_CONTEXT_MENU(app, session);
     gp.$canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: b.ctx.centerX, clientY: b.ctx.centerY }));
     expect(gp.hoveredNode).toBe(b);
+});
+
+test('packing: an undrawn area inside the root brings the hover back to the focused node', () => {
+    const data = [
+        circle('org', null), circle('org#a', parent('org')), circle('org#z', parent('org')),
+        circle('org#b', parent('org#a')), circle('org#c', parent('org#b')), role('org#c#role', parent('org#c')),
+    ];
+    const { gp } = graph(data, 'org#c');
+    jest.advanceTimersToNextFrame();
+    const pointer = ({ x, y }) => {
+        const s = gp.zoomCtx.scale;
+        gp.$canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: (x - gp.zoomCtx.centerX) * s + gp.centerX, clientY: (y - gp.zoomCtx.centerY) * s + gp.centerY + gp.nodeOffsetY }));
+    };
+    const z = gp.nodesDict['org#z'];
+    // Focus at depth 3: neither the root nor org#z (a sibling of the grandparent) is drawn
+    expect([gp.rootNode.opacity, z.opacity]).toEqual([0, 0]);
+    pointer(gp.nodesDict['org#c#role']);
+    expect(gp.hoveredNode).toBe(gp.nodesDict['org#c#role']);
+    pointer(z);
+    expect(gp.hoveredNode).toBe(gp.focusedNode);
 });
 
 test('the connecting gap outside the canvas does not reset hover to focus', () => {

@@ -21,7 +21,7 @@
 import { timer } from 'd3-timer'
 import { interpolateZoom } from 'd3-interpolate'
 import { easePolyInOut } from 'd3-ease'
-import { hierarchy, packSiblings } from 'd3-hierarchy'
+import { hierarchy, packSiblings, tree } from 'd3-hierarchy'
 //import { scaleOrdinal } from 'd3-scale'
 import { shadeColor, ptInTriangle } from './custom.js'
 import { showUserCard, hideUserCard, identicon } from './avatars'
@@ -39,7 +39,7 @@ const d3 = Object.assign(
         timer,
         interpolateZoom,
         easePolyInOut,
-        hierarchy, packSiblings
+        hierarchy, packSiblings, tree
         //scaleOrdinal,
     },
 )
@@ -130,7 +130,7 @@ export const GraphPack = {
     //colorCircleRange: ['#bfbfbf','#838383','#4c4c4c','#1c1c1c', '#000000'],
     // @obsolete: Color computed in computeCircleColorRange()
     colorCircleRange: [],
-    roleColors: {},
+    roleColors: {}, // role type -> fill color, set by computeCircleColorRange
     // Custom role colors (ColorPicker palette) retuned per theme:
     // light: too light to see on the light circles, dark: too flashy or too close to the circle titles.
     paletteTones: {
@@ -153,30 +153,29 @@ export const GraphPack = {
             "#F012BE": "#d414a7",
         },
     },
-    userEmoticonBg: "#eeeeff",
-    nameColor: "#474747",
+    userEmoticonBg: "#eeeeff", // behind the identicon of a role's user (--user-emoticon-bg)
+    nameColor: "#474747", // node names (--gp-name-color)
     focusCircleColor: "#4a79ac", // blue>"#368ed3"
     focusCircleWidth: 4, // warning, can break stroke with canvas drawing.
     hoverCircleColor: "#555", //  grey-black>"#3f3f3f"
-    hoverCircleWidth: 2,
-    outsideZoomOpacity: "75",
+    hoverCircleWidth: 2, // border of the hovered node, in px
 
     // Html element ID
     canvasParentId: "canvasParent",
     canvasId: "canvasOrga",
 
     // Geometry
-    minWidth: 300,
+    minWidth: 300, // canvas minimum size, in px
     minHeight: 444,
-    width: null,
+    width: null, // canvas size, in CSS px (computeGeometry)
     height: null,
-    mobileSize: null,
+    mobileSize: null, // the window is narrower than 768px
     // Nodes/Circles geometry
-    centerX: null,
+    centerX: null, // canvas center, in px
     centerY: null,
-    rayon: null,
-    zoomCtx: null,
-    circlesPadding: 4, // 1.8
+    rayon: null, // radius of the whole graph fitted to the canvas, in px
+    zoomCtx: null, // {centerX, centerY, scale}: graph point shown at the canvas center, px per graph unit (setViewport)
+    circlesPadding: 4, // gap between packed nodes, in px at the root zoom
     circleDamping: 0.7, // big circles grow as r^damping beyond their minimum size (1 = no damping)
     nodeMetric: localStorage.getItem("graphpack_metric") || "children", // what sizes the nodes: children | tensions (#canvasMetric selector)
     tensionRoleWeight: 1, // tensions metric: weight of a role without tension, in tensions (keeps it visible)
@@ -187,18 +186,41 @@ export const GraphPack = {
     // Drawn half-extent [x, y] of each shape relative to its circle, to fit the canvas.
     shapeExtent: { "rounded-hexagon": [0.97, Math.cos(Math.PI / 6)], squircle: [2 ** -0.25, 2 ** -0.25] },
     siblingsRotation: Math.PI / 8, // rotate packed siblings so equal circles (and their titles) don't line up horizontally
+    nodeLayout: localStorage.getItem("graphpack_layout") || "pack", // pack (circle packing) | tree (radial node-link tree), #canvasMetric selector
+    isTree: false, // the tree layout is the displayed one (a bare root stays packed, see resetGraphPack)
+    hasContent: false, // the root holds a circle or a role, memberships aside: there is something to lay out, hence a selector
+    // Tree layout: nodes are sized by type (the metric is ignored), in units of a childless circle radius;
+    // the circles grow with their content where there is room (treeGraph).
+    treeUnit: 0, // that unit in graph coordinates, set by treeGraph
+    treeAspect: null, // canvas width / height the tree is laid out for, set by treeGraph
+    treeCircleGrowth: 0.5, // radius a circle gains, in that unit, each time its number of nodes is multiplied by e (0: no growth)
+    treeCircleMax: 2.5, // radius a circle never grows beyond, in that unit (Infinity: no cap)
+    treeRoleRayon: 0.75, // radius of a role
+    treeGap: 0.6, // minimum gap between two nodes
+    treeZoomFactor: 2.15, // viewport diameter relative to the radius enclosing the zoomed subtree (leaves room for the names)
+    treeWheelSpeed: 0.002, // wheel zoom: viewport scale factor exponent per wheel pixel
+    treeZoomMax: 4, // wheel zoom in stops when a childless circle fills 1/treeZoomMax of the canvas, zoom out at twice the whole tree view
+    treeLinkWidth: 1.5, // px
+    fontsizeTree: 15, // names, in px
+    treeNameWidth: 120, // names are cut beyond that at the whole tree view, further as the view zooms in
+    treeNameMinRayon: 6, // roles smaller than that on screen are not named, but the zoomed node's children
+    treeNameWidths: new Map(), // text -> width in the names font, measured once (emptied when the web fonts load)
+    treeNames: [], // {nameid, text, ux, uy}: the names placed in the last frame at rest, and their side (drawTreeNames)
+    relayoutKeepsNames: false, // the next layout motion keeps those names (re-layout after a resize)
     minCardsSide: 220, // below that, the in-circle action cards are not shown
-    fontsizeCircle_start: 22,
-    fontsizeRole_start: 19,
+    fontsizeCircle_start: 22, // circle names in the packing (bold), in px
+    fontsizeRole_start: 19, // role names in the packing, in px
     fontstyleCircle: "Quicksand, Roboto, Ubuntu, Oxygen, sans-serif, fractaleicon", // defaultFontFace (_fonts.scss)
 
     // Graph fx settings
-    motionDuration: 400,
-    zoomFactorRoot: 2.02,
+    motionDuration: 400, // zoom and layout transitions, in ms
+    dimOpacity: 0.4, // nodes drawn outside the zoomed subtree
+    // Packing: viewport diameter relative to the zoomed node radius (2: it fills the canvas), see getZoomFactor
+    zoomFactorRoot: 2.02, // also the circles with 10 children or more
     zoomFactorCircle: 2.02,
     zoomFactorRole: 6,
     zoomFactorGuest: 6,
-    // rayon size of the node in the canvas
+    // Drawn radius of a role relative to its packed circle, by role type (nodeRayon)
     rayonFactorRole: 0.95,
     // Roles are drawn as rounded diamonds, corners on the packed circle: corner radius relative to it (0: sharp, 1: circle)
     roleCorner: 0.33,
@@ -206,7 +228,7 @@ export const GraphPack = {
     get roleInradius() { return (1 + this.roleCorner * (Math.SQRT2 - 1)) / Math.SQRT2 },
     rayonFactorGuest: 0.75,
     rayonFactorBot: 1,
-    guestSizeDivider: 1,
+    guestSizeDivider: 1, // packing weight of a guest role is divided by that (nodeSizeBottomUp only)
     // y-axis offset for the top node
     nodeOffsetY: 0,
 
@@ -217,42 +239,44 @@ export const GraphPack = {
     hoveredNode: null, // The node that is curently hoovered
     hoverGroup: null, // Several nodes highlighted at once (tree menu roles line)
     isFrozen: false, // Hover/tooltip locked on its node while its ActionPanel menu (or a modal from it) is open
-    handlers: [],
+    handlers: [], // [element, event, handler] listeners bound by init, removed by dispose
 
     // Dragging (move a node by drag-and-drop)
     dragThreshold: 5, // px before a mousedown becomes a drag
     pressed: false, // left button pressed on the canvas
     dragCandidate: null, // {node, x, y} node pressed on, dragged once armed
-    dragTarget: null,
-    isDragging: false,
+    dragTarget: null, // circle under the dragged node, when it is a valid drop
+    isDragging: false, // the press moved past the threshold
+    pan: null, // tree layout: {x, y, vp, moved} background pressed on, the view follows the pointer once moved
 
     // One motion owns both layout and viewport; node geometry is always the displayed frame.
     ease: d3.easePolyInOut.exponent(3),
-    isZooming: false,
-    motion: null,
+    isZooming: false, // a motion is running: input is ignored
+    motion: null, // {tracks, drawNodes, changingRadii, interpolate, vp} of the running motion (startMotion)
     motionTimer: null,
-    viewport: null,
-    exitingNodes: [],
-    initTimer: null,
-    tooltipFrame: null,
-    buttonsTimer: null,
+    viewport: null, // [x, y, diameter] of the graph area shown in the canvas, in graph coordinates
+    exitingNodes: [], // nodes removed by the last update, shrinking out during the motion
+    initTimer: null, // debounces DRAW_GRAPHPACK snapshots (ports.js)
+    tooltipFrame: null, // pending frame placing the tooltip once Elm has rendered it
+    buttonsTimer: null, // debounces DRAW_BUTTONS_GRAPHPACK (ports.js)
 
     // Avatars (first links of the roles whose names are drawn)
     fileServerUrl: typeof FILE_SERVER_URL !== "undefined" ? FILE_SERVER_URL : "",
     avatarImages: {}, // file id -> {img, ok, mips}
-    avatarFrame: null,
+    avatarFrame: null, // pending redraw once avatar images load, coalesced (scheduleAvatarRedraw)
     avatarHovered: null, // username whose avatar disc is under the pointer
     // The avatar disc follows the role size, between:
     avatarMinRayon: 12, // kept on smaller roles, where it takes over the diamond
     avatarMaxRayon: 33, // cap on large roles (a focused one)
     avatarRatio: 0.45, // disc radius relative to the diamond inradius, between those bounds (up to ~0.5: the name line)
-    observer: null,
+    observer: null, // disposes the instance when Elm removes the canvas from the DOM
 
     // Resizing
     resizeTimer: null,
-    delta: 200,
+    delta: 200, // debounce of the window resize, in ms
     userHeight: null, // canvas height set by the user with the resizer grip
     userColWidth: null, // canvas column width set by the user with the resizer grip
+    isResizing: false, // a resizer grip is being dragged
 
     // Html Elements
     $nextToChart: null,
@@ -301,15 +325,23 @@ export const GraphPack = {
         this.$canvasButtons.style.left = offsetLeft + r.width - this.$canvasButtons.offsetWidth - buttonMargin + "px";
         this.$canvasButtons.style.top = offsetTop + buttonMargin + "px";
         this.$canvasButtons.classList.remove("is-invisible");
-        // Size metric selector, top left
+        // Layout and size metric selector, top left
         this.$canvasMetric.dataset.metric = this.nodeMetric;
         this.$canvasMetric.style.left = offsetLeft + buttonMargin + "px";
         this.$canvasMetric.style.top = offsetTop + buttonMargin + "px";
-        this.$canvasMetric.classList.remove("is-invisible");
+        this.showCanvasMetric();
 
         this.placeCanvasCards();
 
         // The tooltip stays hidden until its current node has been positioned.
+    },
+
+    // The selector shows once placed with the buttons, except on a bare root: nothing to select.
+    showCanvasMetric() {
+        var hidden = !this.hasContent || this.$canvasButtons.classList.contains("is-invisible");
+        this.$canvasMetric.classList.toggle("is-invisible", hidden);
+        // The displayed layout, not the preference: it also drives the reverse toggle (_canvas.scss)
+        this.$canvasMetric.dataset.layout = this.isTree ? "tree" : "pack";
     },
 
     // Fit the action cards box (Elm, empty focused circle only) on the focused circle; the cards draw themselves
@@ -381,67 +413,23 @@ export const GraphPack = {
         this.drawCurrent()
     },
 
+    // Every node is drawn with its own opacity (startMotion), in both layouts.
     drawCurrent() {
-        if (this.motion) {
-            // Radius ordering keeps travelling children and exits above overlapping parents.
-            var motion = this.motion;
-            if (motion.changingRadii) motion.drawNodes.sort((a, b) => b.r - a.r || a.depth - b.depth);
-            for (var n of motion.drawNodes) {
-                if (n.opacity <= 0 || n.r <= 0) continue
-                this.ctx2d.globalAlpha = n.opacity;
-                this.drawNode(n);
-            }
-            this.ctx2d.globalAlpha = 1;
-            this.drawFocusBorder(this.focusedNode);
-            this.drawNodeNames(this.zoomedNode);
-            return
+        // Radius ordering keeps travelling children and exits above overlapping parents.
+        var motion = this.motion;
+        if (motion?.changingRadii) motion.drawNodes.sort((a, b) => b.r - a.r || a.depth - b.depth);
+        if (this.isTree) this.drawLinks();
+        // At rest the nodes are breadth-first: nested circles paint over their parent.
+        for (var n of motion ? motion.drawNodes : this.nodes) {
+            if (n.opacity <= 0 || n.r <= 0) continue
+            this.ctx2d.globalAlpha = n.opacity;
+            this.drawNode(n);
+            // Outline (drawNode's path, drawLinks' stroke): the lightest circles would melt into the background.
+            if (this.isTree && n.data.type_ === NodeType.Circle) this.ctx2d.stroke();
         }
-        // Separator between the opaque nodes and the other.
-        var boundary = this.focusedNode;
-
-        // First draw the node above the zoomedNode and their children (opacity)
-        this.drawOutside(boundary);
-
-        // Then draw the zoomedNode/focusedNode and descendends
-        this.drawInside(boundary);
-
-        // Draw names when zooming in/out
-        this.drawNodeNames(this.zoomedNode)
-    },
-
-    drawOutside(b) {
-        // list of nodes to draw.
-        var tree;
-        if (b.parent) {
-            // No more than X ancestors (more will cause deep node to be to dark...)
-            tree = b.parent.ancestors().slice(0, 2).reverse();
-            if (b.parent.children) {
-                if (this.zoomedNode == this.focusedNode) {
-                    tree.push(...b.parent.children.filter(x => x.data.nameid !== b.data.nameid));
-                } else {
-                    tree.push(...b.parent.children);
-                }
-            } else {
-                tree.push(b.parent);
-            }
-            // It's slightly faster than .forEach()
-            for (var i = 0; i < tree.length; i++) {
-                this.drawNode(tree[i], this.outsideZoomOpacity);
-            }
-        }
-    },
-
-    drawInside(b) {
-        // list of nodes to draw.
-        var tree = b.descendants();
-        for (var i = 0; i < tree.length; i++) {
-            let d = tree[i].depth - this.focusedNode.depth
-            if (d >= 0 && d < 4 || tree[i].depth == 0) {
-                this.drawNode(tree[i]);
-            }
-        }
-
-        this.drawFocusBorder(b);
+        this.ctx2d.globalAlpha = 1;
+        this.drawFocusBorder(this.focusedNode);
+        this.drawNodeNames(this.zoomedNode);
     },
 
     drawFocusBorder(b) {
@@ -457,6 +445,28 @@ export const GraphPack = {
         ctx.strokeStyle = color;
         ctx.stroke();
         ctx.globalAlpha = 1;
+    },
+
+    // Tree layout: parent-child links, edge to edge so they don't show through the dimmed nodes.
+    drawLinks() {
+        var ctx = this.ctx2d;
+        var edge = n => n.ctx.rayon * (n.data.type_ === NodeType.Role ? this.roleInradius : 1);
+        this.nodes.forEach(n => this.addNodeCtx(n));
+        ctx.lineWidth = this.treeLinkWidth;
+        ctx.strokeStyle = this.hoverCircleColor;
+        for (var n of this.nodes) {
+            var p = n.parent;
+            if (!p) continue
+            var dx = n.ctx.centerX - p.ctx.centerX, dy = n.ctx.centerY - p.ctx.centerY, d = Math.hypot(dx, dy);
+            var rp = edge(p), rn = edge(n);
+            // Still overlapping (morphing from the packing): no link yet
+            if (d <= rp + rn) continue
+            ctx.globalAlpha = Math.min(n.opacity, p.opacity);
+            ctx.beginPath();
+            ctx.moveTo(p.ctx.centerX + dx / d * rp, p.ctx.centerY + dy / d * rp);
+            ctx.lineTo(n.ctx.centerX - dx / d * rn, n.ctx.centerY - dy / d * rn);
+            ctx.stroke();
+        }
     },
 
     // Node outline: the packed circle, or the nodeShape inscribed in it.
@@ -497,31 +507,22 @@ export const GraphPack = {
         ctx.closePath();
     },
 
-    drawNode(node, opac) {
+    drawNode(node) {
         var ctx = this.ctx2d;
-        var circleColor;
 
         this.addNodeCtx(node);
 
-        // Get the circle Color
-        if (opac && (opac[0] == "#" || !opac.length)) {
-            // Given color OR given colorGradient (ot length)
-            circleColor = opac;
-        } else {
-            circleColor = this.getNodeColor(node);
-        }
-
         // Draw node
         ctx.beginPath();
-        ctx.fillStyle = circleColor;
+        ctx.fillStyle = this.getNodeColor(node);
         this.outlinePath(ctx, node, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon);
         ctx.fill();
     },
 
     drawNodeNames(node) {
+        if (this.isTree) return this.drawTreeNames()
         var ctx = this.ctx2d;
-        var n, opac;
-        var defOpac = (node == this.focusedNode)
+        var n;
 
         if (node.data.children.length > 99) {
             // Do not print names in cercle too many child
@@ -531,42 +532,142 @@ export const GraphPack = {
             n = node.children[i];
             if (!n.ctx || node.depth !== n.depth - 1) continue
             if (this.motion && (!n.opacity || n.ctx.rayon < 8)) continue
-            ctx.globalAlpha = this.motion ? n.opacity : 1;
+            ctx.globalAlpha = n.opacity;
 
             // Draw names
-            if (defOpac) {
-                opac = "ff";
-            } else if (n == this.focusedNode) {
-                opac = "ad";
-            } else {
-                opac = "80";
-            }
             if (n.data.type_ === NodeType.Circle) {
-                this.drawCircleName(n, opac)
+                this.drawCircleName(n)
                 // Unnamed roles one level below: avatar only (their siblings' subtrees aren't drawn when a role is focused)
                 if (node === this.focusedNode && n.children) {
                     for (var g of n.children) {
                         if (g.ctx && g.data.type_ !== NodeType.Circle && g.data.first_link && !(this.motion && !g.opacity)) {
-                            ctx.globalAlpha = this.motion ? g.opacity : 1;
+                            ctx.globalAlpha = g.opacity;
                             this.drawRoleAvatar(g);
                         }
                     }
                 }
             } else {
-                this.drawRoleName(n, opac)
+                this.drawRoleName(n)
             }
         }
         ctx.globalAlpha = 1;
     },
 
-    drawCircleName(node, opac) {
+    // Tree layout: names go next to the nodes (no room inside), wherever one fits. Greedy, most relevant first
+    // (the focused node, the zoomed node's children, then its subtree, circles before roles, shallower first): a name takes
+    // the first side of its node, starting away from its parent, where it stays in the canvas and overlaps neither
+    // a node nor a name already placed. Failing that it is cut as at the whole tree view (long names are cut less
+    // as the view zooms in), then abbreviated as in the packing (a hub is hemmed in by its children; not worth it
+    // for the dimmed roles), else skipped. A halo keeps names readable over the links.
+    // The nodes around the canvas are named too, after the others and drawn once fully in it: a pan, a resize of the
+    // canvas and the re-layout following it keep the names of the last frame at rest (treeNames), on the same side of
+    // their node, instead of placing them again on every frame (they would blink or switch sides).
+    drawTreeNames() {
+        var ctx = this.ctx2d;
+        var z = this.zoomedNode, h = this.fontsizeTree, pad = 4, W = this.width, H = this.height;
+        var isCircle = n => n.data.type_ === NodeType.Circle;
+        var inCanvas = (n, m) => n.ctx.centerX > -m && n.ctx.centerX < W + m && n.ctx.centerY > -m && n.ctx.centerY < H + m;
+        var shown = this.nodes.filter(n => n.ctx && n.opacity > 0);
+
+        // Avatars of the linked roles large enough for one
+        for (var n of shown) {
+            if (isCircle(n) || !n.data.first_link || !inCanvas(n, this.avatarMaxRayon)) continue
+            ctx.globalAlpha = n.opacity;
+            this.drawRoleAvatar(n);
+        }
+
+        ctx.font = h + "px " + this.fontstyleCircle;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = this.backgroundColor;
+        ctx.fillStyle = this.nameColor;
+        var widths = this.treeNameWidths;
+        var measure = text => {
+            var w = widths.get(text);
+            if (w === undefined) widths.set(text, w = ctx.measureText(text).width);
+            return w
+        };
+        // Center of the text on the given side of the node
+        var at = (c, ux, uy, w) => [c.centerX + ux * (c.rayon + pad + w / 2), c.centerY + uy * (c.rayon + pad + h / 2)];
+        var draw = (n, text, x, y) => {
+            ctx.globalAlpha = n.opacity;
+            ctx.strokeText(text, x, y);
+            ctx.fillText(text, x, y);
+        };
+        var done = () => {
+            ctx.textBaseline = "alphabetic";
+            ctx.globalAlpha = 1;
+        };
+
+        if (this.pan?.moved || this.isResizing || this.motion?.keepNames) {
+            for (var { nameid, text, ux, uy } of this.treeNames) {
+                var n = this.nodesDict[nameid];
+                if (n?.ctx && n.opacity > 0) draw(n, text, ...at(n.ctx, ux, uy, measure(text)));
+            }
+            return done()
+        }
+
+        // Around the canvas: one canvas size on every side
+        var near = shown.filter(n => inCanvas(n, Math.max(W, H)));
+        // Far roles are too many to name while small: a name may cover them when it fits nowhere else.
+        var nameable = near.filter(n => n.parent === z || isCircle(n) || n.ctx.rayon >= this.treeNameMinRayon);
+        // A motion would make the far names blink or switch sides: only the focused node and the zoomed node's
+        // children then, which also keeps those frames cheap (the others come back at rest).
+        var rank = n => n === this.focusedNode ? -1 : (n.parent === z ? 0 : 4) + (n.opacity < 1 ? 2 : 0) + (isCircle(n) ? 0 : 1)
+            + (inCanvas(n, 0) ? 0 : 8);
+        var named = nameable
+            .filter(n => n === this.focusedNode || n.parent === z || !this.motion)
+            .sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
+        var boxes = [], placed = [];
+        // Zooming in spreads the nodes: the cut follows, never tighter than at the whole tree view.
+        var maxWidth = this.treeNameWidth * Math.max(1, this.rootNode.view.r * this.treeZoomFactor / this.viewport[2]);
+        // Draw the text on the first side of the node where it fits, clear of the given nodes, in the canvas
+        // (a node around it: drawn only once in it).
+        var place = (n, text, sides, blockers) => {
+            var w = measure(text), outside = !inCanvas(n, 0);
+            for (var [ux, uy] of sides) {
+                var [x, y] = at(n.ctx, ux, uy, w);
+                var x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2;
+                var fits = x0 >= 0 && y0 >= 0 && x1 <= W && y1 <= H;
+                if (!fits && !outside) continue
+                if (boxes.some(b => x0 < b.x1 && b.x0 < x1 && y0 < b.y1 && b.y0 < y1)) continue
+                // Distance from a node center to the box
+                if (blockers.some(m => m !== n && Math.hypot(m.ctx.centerX - Math.max(x0, Math.min(m.ctx.centerX, x1)), m.ctx.centerY - Math.max(y0, Math.min(m.ctx.centerY, y1))) < m.ctx.rayon)) continue
+                boxes.push({ x0, x1, y0, y1 });
+                placed.push({ nameid: n.data.nameid, text, ux, uy });
+                if (fits) draw(n, text, x, y);
+                return true
+            }
+        };
+        var cut = (text, width) => {
+            if (measure(text) <= width) return text
+            while (text.length > 1 && measure(text + "…") > width) text = text.slice(0, -1);
+            return text + "…"
+        };
+        for (var n of named) {
+            var full = cut(n.data.name, maxWidth), base = maxWidth === this.treeNameWidth ? full : cut(n.data.name, this.treeNameWidth);
+            var c = n.ctx, p = (n.parent || n).ctx;
+            var dx = c.centerX - p.centerX, dy = c.centerY - p.centerY;
+            var sx = Math.sign(dx) || 1, sy = Math.sign(dy) || 1;
+            var sides = Math.abs(dx) > Math.abs(dy) ? [[sx, 0], [0, sy], [0, -sy], [-sx, 0]] : [[0, sy], [sx, 0], [-sx, 0], [0, -sy]];
+            // The tooltip sits above the focused node: its name would be hidden there
+            if (n === this.focusedNode) sides = sides.filter(([, uy]) => uy >= 0);
+            var short = isCircle(n) || n.opacity === 1 ? n.data.name.split(" ").map(s => s.substring(0, 3)).join("·") : full;
+            // The name as cut for the zoom, then for the whole tree view, then its abbreviation, each clear of
+            // every node before covering the small roles
+            [...new Set([full, base, short])].some(text => [near, nameable].some(blockers => place(n, text, sides, blockers)));
+        }
+        if (!this.motion) this.treeNames = placed;
+        done();
+    },
+
+    drawCircleName(node) {
         // Draw circle names.
         var ctx2d = this.ctx2d
         var fontSize = this.fontsizeCircle_start;
         var text, textWidth;
-
-        // @debug ME
-        opac = "";
 
         // Name
         text = node.data.name;
@@ -586,8 +687,8 @@ export const GraphPack = {
             ctx2d.lineWidth = 1;
         else
             ctx2d.lineWidth = 2;
-        //ctx2d.strokeStyle = "#5e6d6f" + opac;
-        ctx2d.fillStyle = this.nameColor + opac;
+        //ctx2d.strokeStyle = "#5e6d6f";
+        ctx2d.fillStyle = this.nameColor;
         if (node.data.visibility !== this.getParent(node).data.visibility) {
             if (node.data.visibility == NodeVisibility.Public) {
                 // icon-globe
@@ -615,7 +716,7 @@ export const GraphPack = {
         //ctx2d.fill()
     },
 
-    drawRoleName(node, opac) {
+    drawRoleName(node) {
         // Draw Role name, type icon and avatar, laid out in the diamond inradius
         var ctx2d = this.ctx2d
         var R = node.ctx.rayon * this.roleInradius;
@@ -627,9 +728,6 @@ export const GraphPack = {
         var disc = node.data.first_link && this.avatarDisc(node);
         var nameY = disc ? Math.min(0, disc.y - disc.r - node.ctx.centerY - fontSize * 0.2) : 0;
         var maxWidth = nameY < 0 ? Math.min(R * 2, 2 * (R * Math.SQRT2 + nameY - fontSize * 0.7)) : R * 2;
-
-        // @debug ME
-        opac = "";
 
         // Name
         text = node.data.name;
@@ -755,18 +853,15 @@ export const GraphPack = {
         });
     },
 
-    // Role (child or grandchild of the zoomed node) whose avatar disc is under the pointer.
+    // Role whose avatar disc, drawn in the last frame, is under the pointer (ctx.avatar is set only by drawRoleAvatar, on a ctx rebuilt at each draw).
     getAvatarUnderPointer(p) {
         var z = this.zoomedNode;
         if (!z?.children || this.motion) return null
-        for (var n of z.children) {
-            // Grandchildren are only drawn (fresh ctx) when the zoomed node is focused
-            for (var m of (z === this.focusedNode && n.children ? [n, ...n.children] : [n])) {
-                var a = m.ctx?.avatar;
-                if (a && (p.mouseX - a.x) ** 2 + (p.mouseY - a.y) ** 2 <= a.r ** 2) return m
-            }
-        }
-        return null
+        var onDisc = m => {
+            var a = m.ctx?.avatar;
+            return a && (p.mouseX - a.x) ** 2 + (p.mouseY - a.y) ** 2 <= a.r ** 2
+        };
+        return this.nodes.find(onDisc) || null
     },
 
     // On the avatar disc the user card wins over the node tooltip. Returns true while on a disc.
@@ -843,7 +938,6 @@ export const GraphPack = {
     },
 
     // Draw a border around several nodes at once (roles collapsed behind a tree menu line).
-    // Full repaint (instead of the incremental clearNodeHover) keeps the clearing trivial.
     drawGroupHover(nodes) {
         if (this.isZooming) return
         this.hoveredNode = null;
@@ -894,63 +988,37 @@ export const GraphPack = {
 
     // Reset the drag state and repaint the graph
     endDrag() {
-        var wasDragging = this.isDragging;
+        var wasDragging = this.isDragging, wasPanning = this.pan?.moved;
         this.pressed = false;
         this.dragCandidate = null;
         this.dragTarget = null;
+        this.pan = null;
         this.isDragging = false;
         if (this.$canvas) this.$canvas.style.cursor = "";
         if (wasDragging) {
             this.hoveredNode = null;
             this.drawCanvas();
             this.drawNodeHover(this.focusedNode, false);
-        }
+        } else if (wasPanning) this.redrawView();
+    },
+
+    // Repaint after a manual pan or zoom (tree layout): the hover border and the tooltip follow their node.
+    redrawView() {
+        var node = this.hoveredNode;
+        this.drawCanvas();
+        if (!node) return
+        this.hoveredNode = null;
+        this.drawNodeHover(node, false);
+        // Same node, the tooltip content is up to date: only re-place it
+        this.drawNodeTooltip_(node);
     },
 
     // Clean node hovering
     clearNodeHover() {
         if (this.isZooming || !this.hoveredNode) return
-
-        // Remove the circle border
-        var node = this.hoveredNode;
-        var w;
-        if (node == this.focusedNode) w = this.focusCircleWidth;
-        else w = this.hoverCircleWidth;
-        this.ctx2d.beginPath();
-        this.ctx2d.lineWidth = w * 1.5;
-        this.ctx2d.strokeStyle = this.getNodeColor(node.parent || this.rootNode);
-        this.outlinePath(this.ctx2d, node, node.ctx.centerX, node.ctx.centerY, node.ctx.rayon, 0.1 + w / 2);
-        this.ctx2d.stroke();
-
-        // Fix canvas alteration (text cutted and opacity stacked)
-        if (this.focusedNode == this.zoomedNode)
-            this.drawInside(this.focusedNode);
-        else {
-            // Redraw zommed node with the color of its parent.
-            //1) This allow opacity color to be consitent !
-            var p = this.zoomedNode.parent;
-            // First reset the node colors
-            this.drawNode(this.zoomedNode, this.backgroundColor);
-            //2) Then redraw the inner circle with its parents colors.
-            for (var j = 0; j < this.zoomedNode.depth; j++) {
-                var color = this.getNodeColor(p);
-                this.drawNode(this.zoomedNode, color);
-                p = p.parent;
-            }
-
-            // Redraw the zommed node before redrawing names
-            var tree = [this.zoomedNode, ...this.zoomedNode.children]
-            for (var i = 0; i < tree.length; i++) {
-                this.drawNode(tree[i], this.outsideZoomOpacity);
-            }
-
-            this.drawInside(this.focusedNode);
-        }
-        this.drawNodeNames(this.zoomedNode);
-
-        // Update context
-        this.hoveredNode = null; //@debug: use globCtx
-        return
+        // The border lies over translucent fills, nothing to paint over it with: repaint.
+        this.hoveredNode = null;
+        this.drawCanvas();
     },
 
     // Draw the node tooltip
@@ -980,7 +1048,7 @@ export const GraphPack = {
         var l = (node.ctx.centerX + offsetLeft - (tw / 2 + 1));
         // Anchor on the drawn shape's top, not its packed circle's
         var R = node.ctx.rayon * (node.data.type_ === NodeType.Role ? 1 : (this.shapeExtent[this.nodeShape] || [1, 1])[1]);
-        var isTop = node === this.focusedNode && node === this.zoomedNode;
+        var isTop = !this.isTree && node === this.focusedNode && node === this.zoomedNode;
         if (isTop) {
             // below the circle top, raised to overlap the canvas top border
             var hw = (-$tooltip.clientHeight + 2 * R);
@@ -991,8 +1059,8 @@ export const GraphPack = {
             var t = (node.ctx.centerY + offsetTop - (hw / 2 + 23));
         }
 
-        if (l + tw / 2 - offsetLeft < 0 || offsetLeft + r.width - tw / 2 - l < 0) {
-            // the tooltip overflow "too much" outside the canvas. (left/right
+        if (l + tw / 2 - offsetLeft < 0 || offsetLeft + r.width - tw / 2 - l < 0 || node.ctx.centerY < 0 || node.ctx.centerY > this.height) {
+            // the tooltip overflow "too much" outside the canvas (left/right), or its node is panned out of it
             this.clearNodeTooltip();
             return
         } else if (!isTop && t + $tooltip.clientHeight / 3 - offsetTop < 0) {
@@ -1031,9 +1099,16 @@ export const GraphPack = {
         this.zoomCtx = { centerX: vp[0], centerY: vp[1], scale: this.rayon * 2 / vp[2] };
     },
 
+    // Viewport fitting the zoomed node: its packed circle, or the circle enclosing its subtree in the tree layout
+    fitViewport() {
+        var z = this.isTree ? this.zoomedNode.view : this.zoomedNode.target;
+        return [z.x, z.y, z.r * (this.isTree ? this.treeZoomFactor : this.getZoomFactor(this.zoomedNode))]
+    },
+
     visibleNodes() {
         var b = this.focusedNode;
         if (!b) return []
+        if (this.isTree) return this.nodes
         var outside = b.parent ? [...b.parent.ancestors().slice(0, 2), ...b.parent.children] : [];
         return [...new Set([...outside, ...b.descendants().filter(n => n.depth - b.depth < 4)])];
     },
@@ -1066,7 +1141,7 @@ export const GraphPack = {
             tracks.push({
                 node,
                 from: { x: node.x, y: node.y, r: node.r, opacity: node.opacity ?? 0 },
-                to: { ...node.target, opacity: visible.has(node) ? 1 : 0 },
+                to: { ...node.target, opacity: !visible.has(node) ? 0 : node.ancestors().includes(this.zoomedNode) ? 1 : this.dimOpacity },
             });
         });
         tracks.push(...this.exitingNodes.map(node => ({
@@ -1074,8 +1149,7 @@ export const GraphPack = {
             from: { x: node.x, y: node.y, r: node.r, opacity: node.opacity },
             to: { x: node.x, y: node.y, r: 0, opacity: 0 },
         })));
-        var z = this.zoomedNode.target;
-        var vp = [z.x, z.y, z.r * this.getZoomFactor(this.zoomedNode)];
+        var vp = this.fitViewport();
         var from = this.viewport || vp;
         var interpolate = layout ? t => from.map((v, i) => v + (vp[i] - v) * t) : d3.interpolateZoom(from, vp);
         // Compare displayed geometry, not the request type: zoom may interrupt a reflow.
@@ -1085,7 +1159,9 @@ export const GraphPack = {
         });
         var changingRadii = tracks.some(({ from, to }) => from.r !== to.r);
         var drawNodes = tracks.map(t => t.node).sort((a, b) => b.r - a.r || a.depth - b.depth);
-        var motion = { tracks, drawNodes, changingRadii, interpolate, vp };
+        // Nothing moves (a focus change within the zoomed node, only fading): the names stay where they are
+        var still = tracks.every(t => !t.geometry) && vp.every((v, i) => v === from[i]);
+        var motion = { tracks, drawNodes, changingRadii, interpolate, vp, keepNames: this.relayoutKeepsNames || still };
         this.motion = motion;
         this.isZooming = true;
         var reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -1285,7 +1361,7 @@ export const GraphPack = {
         const ids = new Set(dataNodes.map(n => n.nameid));
         if (!ids.has(focusid)) focusid = this.normalizeFocusId(focusid);
         // Server metadata refreshes must not restart an unchanged layout or consume its exits.
-        var byTensions = this.nodeMetric === "tensions";
+        var byTensions = this.nodeMetric === "tensions" && !this.isTree; // the tree ignores the metric
         var layoutKey = nodes => JSON.stringify(nodes.map(n => [n.nameid, n.parent?.nameid, n.name, n.type_, n.role_type, byTensions && n.n_open_tensions]));
         if (this.graph && (!focusid || this.nodesDict[focusid]) && this.packedNodeSize === this.nodeSize && layoutKey(dataNodes) === layoutKey(this.dataNodes)) {
             this.dataNodes = dataNodes;
@@ -1325,8 +1401,14 @@ export const GraphPack = {
         // Compute global statistics
         this.gStats = { maxdepth: computeDepth(graph) };
 
-        // Compute circle packing
-        this.gPack = this.packGraph(d3.hierarchy(graph));
+        // Compute the layout. A bare root has no selector to leave the tree: it stays packed (and keeps its action cards).
+        // Membership roles don't count (Owner and Member are already dropped by formatGraph).
+        var h = d3.hierarchy(graph);
+        var memberships = [RoleType.Guest, RoleType.Retired, RoleType.Pending];
+        this.hasContent = h.descendants().some(n => n.parent && !memberships.includes(n.data.role_type));
+        this.isTree = this.nodeLayout === "tree" && this.hasContent;
+        this.showCanvasMetric();
+        this.gPack = this.isTree ? this.treeGraph(h) : this.packGraph(h);
 
         this.cancelMotion();
         this.nodesDict = Object.create(null);
@@ -1363,6 +1445,104 @@ export const GraphPack = {
         if (!this.isActive() || !this.graph) return
         this.packedNodeSize = null;
         this.resetGraphPack(this.dataNodes, this.focusedNode.data.nameid);
+    },
+
+    // Switch between the circle packing and the tree (#canvasMetric selector), kept across sessions.
+    setNodeLayout(layout) {
+        this.nodeLayout = layout;
+        if (this.$canvasMetric) this.$canvasMetric.dataset.layout = layout;
+        localStorage.setItem("graphpack_layout", layout);
+        if (!this.isActive() || !this.graph) return
+        this.packedNodeSize = null;
+        this.resetGraphPack(this.dataNodes, this.focusedNode.data.nameid);
+    },
+
+    // Radial tidy tree (root at the center, one ring per depth), scaled to fill the canvas like the packed root.
+    // The rings are ellipses of the canvas aspect, so a wide canvas is used in full. The most crowded ones set the
+    // scale, the circles grow in the room left on the others. Each node gets the circle its subtree's box fits in
+    // on the canvas (view): what the viewport fits when it is zoomed. The layout depends on the canvas aspect:
+    // resizeMe re-lays it out when it changes.
+    treeGraph(root) {
+        root.each(n => n.r = n.data.type_ === NodeType.Circle ? 1 : this.treeRoleRayon);
+        root.sort(this.nodeOrder).sum(() => 1);
+        // Wanted growth of a circle, with the logarithm of its number of nodes: the root of a large org stays moderate
+        var grow = new Map(root.descendants().map(n => [n, n.children ? Math.min(this.treeCircleGrowth * Math.log(n.value), this.treeCircleMax - 1) : 0]));
+        // Siblings step aside for it, or a circle next to a leaf would have no room at all (cousins are already
+        // further apart): it costs the other nodes a few % of their size.
+        var aside = n => grow.get(n) / (2 * this.treeRoleRayon + this.treeGap);
+        d3.tree().size([1, 1]).separation((a, b) => (a.parent === b.parent ? 1 + aside(a) + aside(b) : 2) / (a.depth || 1))(root);
+        // Unit ellipse, starting at the top: d3.tree's x (a fraction of the turn) is spread by arc length,
+        // or the nodes would crowd on the flat sides.
+        this.treeAspect = this.width / this.height;
+        var sx = Math.max(this.treeAspect, 1), sy = Math.max(this.height / this.width, 1);
+        var N = 360, dt = 2 * Math.PI / N, arc = [0];
+        for (var i = 1; i <= N; i++) {
+            var t = (i - 0.5) * dt - Math.PI / 2;
+            arc.push(arc[i - 1] + Math.hypot(sx * Math.sin(t), sy * Math.cos(t)) * dt);
+        }
+        var unit = new Map();
+        root.each(n => {
+            var s = n.x * arc[N], j = 1;
+            while (j < N && arc[j] < s) j++;
+            var t = (j - 1 + (s - arc[j - 1]) / (arc[j] - arc[j - 1])) * dt - Math.PI / 2;
+            unit.set(n, [sx * Math.cos(t), sy * Math.sin(t)]);
+        });
+        // Smallest radius of each ring keeping the nodes apart: from the previous ring (the ellipses are at least
+        // their radius difference apart), and on the ring (every pair: the ellipse ends are close across it).
+        var gap = this.treeGap, rings = [], radius = [0];
+        root.each(n => (rings[n.depth] = rings[n.depth] || []).push(n));
+        rings.forEach((ring, depth) => {
+            if (!depth) return
+            var rho = radius[depth - 1] + 2 + gap;
+            ring.forEach((a, i) => {
+                var [ax, ay] = unit.get(a);
+                for (var b of ring.slice(i + 1)) {
+                    var [bx, by] = unit.get(b);
+                    rho = Math.max(rho, (a.r + b.r + gap) / Math.hypot(ax - bx, ay - by));
+                }
+            });
+            radius[depth] = rho;
+        });
+        // A ring with room to spare moves out, evenly spaced below the next one: the room goes around its nodes.
+        for (var d = radius.length - 2; d > 0; d--) radius[d] = Math.max(radius[d], radius[d + 1] * d / (d + 1));
+        root.each(n => {
+            var [ux, uy] = unit.get(n);
+            n.x = radius[n.depth] * ux;
+            n.y = radius[n.depth] * uy;
+        });
+        // The circles grow as far as the room around them and their parent's size allow: the other nodes keep their
+        // place and size. Two circles short of room between them share it evenly.
+        var sized = new Map();
+        // Parents first
+        for (var n of root.descendants()) {
+            var e = Math.min(grow.get(n), n.parent ? sized.get(n.parent) - n.r : Infinity);
+            if (e > 0) for (var m of grow.keys()) {
+                if (m === n) continue
+                var room = Math.hypot(n.x - m.x, n.y - m.y) - n.r - m.r - gap;
+                e = Math.min(e, Math.max(room / 2, room - grow.get(m)));
+            }
+            sized.set(n, n.r + Math.max(e, 0));
+        }
+        root.each(n => n.r = sized.get(n));
+        var boxes = new Map();
+        root.eachAfter(n => {
+            var box = [n.x - n.r, n.y - n.r, n.x + n.r, n.y + n.r];
+            for (var c of n.children || []) {
+                var b = boxes.get(c);
+                box = [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])];
+            }
+            boxes.set(n, box);
+            n.view = { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, r: Math.max((box[2] - box[0]) / sx, (box[3] - box[1]) / sy) / 2 };
+        });
+        var { x, y, r } = root.view, k = this.rayon / r;
+        this.treeUnit = k;
+        var fit = c => {
+            c.x = this.rayon + (c.x - x) * k;
+            c.y = this.rayon + (c.y - y) * k;
+            c.r *= k;
+        };
+        root.each(n => { fit(n); fit(n.view); });
+        return root
     },
 
     // Minimum radius of a circle: the footprint of two of its (would-be) roles.
@@ -1509,28 +1689,17 @@ export const GraphPack = {
         if (!p) p = this.getPointerCtx(e);
         if (this.isZooming || !this.rootNode || !this.focusedNode || !this.zoomCtx) return undefined
 
-        // Pointer position in graph (pack) coordinates -- inverse of addNodeCtx.
-        var gx = (p.mouseX - this.centerX) / this.zoomCtx.scale + this.zoomCtx.centerX;
-        var gy = (p.mouseY - this.centerY - this.nodeOffsetY) / this.zoomCtx.scale + this.zoomCtx.centerY;
-        if (!this.nodeContains(this.rootNode, gx, gy)) return undefined
+        var [gx, gy] = this.graphPoint(p);
+        // Hit what is drawn (opacity > 0, set by startMotion from visibleNodes); nodes are breadth-first, so the last match is the deepest.
+        return this.nodes.findLast(n => n.opacity > 0 && this.nodeContains(n, gx, gy))
+    },
 
-        // Walk down the hierarchy, mirroring what drawCurrent renders: circles are
-        // drawn up to 3 levels below the focused node inside its subtree, and only
-        // down to the focused node's siblings outside of it.
-        var node = this.rootNode;
-        var inFocusPath = (node === this.focusedNode);
-        while (node.children && node.data.type_ === NodeType.Circle) {
-            var next = null;
-            for (var i = 0; i < node.children.length; i++) {
-                var c = node.children[i];
-                if (this.nodeContains(c, gx, gy)) { next = c; break }
-            }
-            var maxDepth = inFocusPath ? this.focusedNode.depth + 3 : this.focusedNode.depth;
-            if (!next || next.depth > maxDepth) break
-            node = next;
-            if (node === this.focusedNode) inFocusPath = true;
-        }
-        return node;
+    // Pointer position in graph (pack) coordinates -- inverse of addNodeCtx.
+    graphPoint(p) {
+        return [
+            (p.mouseX - this.centerX) / this.zoomCtx.scale + this.zoomCtx.centerX,
+            (p.mouseY - this.centerY - this.nodeOffsetY) / this.zoomCtx.scale + this.zoomCtx.centerY,
+        ]
     },
 
     // Valid drop target: a circle that is neither the dragged node's parent nor part of its own subtree.
@@ -1632,12 +1801,15 @@ export const GraphPack = {
                 test = x ** 2 + y ** 2 <= (this.focusedNode.ctx.rayon) ** 2;
                 break
             case 'InZoomed':
+                // Tree layout: every node is drawn and reachable
+                if (this.isTree) { test = true; break }
                 var x = p.mouseX - this.zoomedNode.ctx.centerX;
                 var y = p.mouseY - this.zoomedNode.ctx.centerY;
                 test = x ** 2 + y ** 2 <= (this.zoomedNode.ctx.rayon) ** 2;
                 break
             case 'InVoid':
-                if (!this.rootNode.ctx) break
+                // Tree layout: the hover stays on its node across the gaps
+                if (!this.rootNode.ctx || this.isTree) break
                 var x = p.mouseX - this.rootNode.ctx.centerX;
                 var y = p.mouseY - this.rootNode.ctx.centerY;
                 // Security margin when movin to a tooltip that is outside the anchor
@@ -1743,6 +1915,7 @@ export const GraphPack = {
                     this.userHeight = Math.max(this.minHeight, h0 + ev.clientY - y0);
                 }
 
+                this.isResizing = true;
                 this.computeGeometry();
                 this.sizeDom();
                 this.clearNodeTooltip();
@@ -1752,6 +1925,7 @@ export const GraphPack = {
 
             $h.onpointerup = $h.onpointercancel = () => {
                 $h.onpointermove = $h.onpointerup = $h.onpointercancel = null;
+                this.isResizing = false;
                 this.resizeMe();
             };
         };
@@ -1764,8 +1938,17 @@ export const GraphPack = {
         this.clearNodeTooltip();
         this.computeGeometry();
         this.sizeDom();
-        this.drawCanvas();
         this.drawButtons();
+        if (this.isTree && this.width / this.height !== this.treeAspect) {
+            // The rings take the canvas aspect (treeGraph): same shape, same layout, and the user keeps the view.
+            // The names follow their node meanwhile, as during the resize, instead of vanishing until the end.
+            this.packedNodeSize = null;
+            this.relayoutKeepsNames = true;
+            this.resetGraphPack(this.dataNodes, this.focusedNode.data.nameid);
+            this.relayoutKeepsNames = false;
+            return
+        }
+        this.drawCanvas();
         this.drawNodeHover(this.focusedNode, true);
     },
 
@@ -1789,12 +1972,15 @@ export const GraphPack = {
         });
         this.resizers = [];
         this.pressed = this.isDragging = false;
-        this.dragCandidate = this.dragTarget = this.hoveredNode = null;
+        this.dragCandidate = this.dragTarget = this.pan = this.hoveredNode = null;
         this.clearContextMenu();
         this.nodes = this.nodesDict = this.graph = this.dataNodes = this.gPack = this.gStats = null;
         this.focusedNode = this.zoomedNode = this.rootNode = null;
         this.viewport = null;
         this.exitingNodes = [];
+        this.treeNameWidths = new Map();
+        this.treeNames = [];
+        this.isResizing = false;
         this.$canvas = this.$canvasParent = this.$nextToChart = null;
         this.$tooltip = this.$canvasButtons = this.$canvasMetric = this.ctx2d = null;
     },
@@ -1914,7 +2100,11 @@ export const GraphPack = {
         const fonts = ["1em Quicksand", "1em fractaleicon"];
         if (!fonts.every(f => document.fonts.check(f))) {
             Promise.all(fonts.map(f => document.fonts.load(f)))
-                .then(() => this.isActive() && this.drawCanvas());
+                .then(() => {
+                    // The widths cached so far are those of the fallback font
+                    this.treeNameWidths = new Map();
+                    if (this.isActive()) this.drawCanvas();
+                });
         }
 
         /*////////////////////////////////////////////////////////////
@@ -1928,6 +2118,15 @@ export const GraphPack = {
             if (e.button === 0) {
                 // Left click
                 var p = this.getPointerCtx(e);
+                if (this.isTree) {
+                    // Go straight to the clicked node; the focused one and the background go to the parent
+                    var node = this.getNodeUnderPointer(e, p);
+                    var target = !node || node === this.focusedNode ? this.focusedNode.parent : node;
+                    // At the root, they fit the view back (after a pan or a wheel zoom)
+                    if (target) this.nodeClickedFromJs(target);
+                    else if (this.fitViewport().some((v, i) => v !== this.viewport[i])) this.startMotion();
+                    return
+                }
                 if (!this.checkIf(p, "InZoomed")) {
                     // Go to parent
                     this.nodeClickedFromJs(this.focusedNode.parent);
@@ -1992,7 +2191,11 @@ export const GraphPack = {
             var p = this.getPointerCtx(e);
             if (!this.checkIf(p, "InZoomed")) return false
             var node = this.getNodeUnderPointer(e, p);
-            if (!node || node === this.rootNode || node === this.focusedNode) return false
+            if (!node || node === this.rootNode || node === this.focusedNode) {
+                // Tree layout: grabbing what is not draggable pans the view, like a map
+                if (this.isTree) this.pan = { x: e.clientX, y: e.clientY, vp: this.viewport, moved: false };
+                return false
+            }
             this.dragCandidate = { node: node, x: e.clientX, y: e.clientY };
             return false
         };
@@ -2001,6 +2204,10 @@ export const GraphPack = {
         var canvasMouseUpEvent = e => {
             // Ignore a release whose press did not start on the canvas (e.g. from the tooltip)
             if (this.isZooming || e.button !== 0 || !this.pressed) return false
+            if (this.pan?.moved) {
+                this.endDrag();
+                return false
+            }
             if (!this.isDragging) {
                 this.endDrag();
                 return nodeClickEvent(e)
@@ -2033,9 +2240,45 @@ export const GraphPack = {
             return false
         };
 
+        // Move the view with the pointer past the drag threshold
+        var panMoveEvent = e => {
+            var { x, y, vp } = this.pan, dx = e.clientX - x, dy = e.clientY - y;
+            if (!this.pan.moved) {
+                if (Math.abs(dx) < this.dragThreshold && Math.abs(dy) < this.dragThreshold) return false
+                this.pan.moved = true;
+                // Keep panning when the pointer leaves the canvas
+                this.$canvas.setPointerCapture?.(e.pointerId);
+                this.clearNodeTooltip();
+                this.$canvas.style.cursor = "grabbing";
+            }
+            var s = this.zoomCtx.scale;
+            this.setViewport([vp[0] - dx / s, vp[1] - dy / s, vp[2]]);
+            this.drawCanvas();
+            return false
+        };
+
+        // Tree layout: the wheel zooms around the pointer, like a map (the page does not scroll under it)
+        var canvasWheelEvent = e => {
+            if (!this.isTree) return
+            e.preventDefault();
+            if (this.isZooming || this.isFrozen || this.pressed) return
+            var [x, y, r] = this.viewport;
+            // Pixels, or lines (Firefox)
+            var r2 = r * Math.exp(e.deltaY * (e.deltaMode ? 40 : 1) * this.treeWheelSpeed);
+            // Bounds widened to the current view: a click may zoom beyond them, the wheel must not jump back
+            var lo = Math.min(r, this.treeZoomMax * this.treeZoomFactor * this.treeUnit);
+            var hi = Math.max(r, 2 * this.treeZoomFactor * this.rootNode.view.r);
+            r2 = Math.min(Math.max(r2, lo), hi);
+            // The graph point under the pointer stays under it
+            var [gx, gy] = this.graphPoint(this.getPointerCtx(e)), k = r2 / r;
+            this.setViewport([gx - (gx - x) * k, gy - (gy - y) * k, r2]);
+            this.redrawView();
+        };
+
         // Listen for mouse moves/hoovering on the main canvas
         var canvasMouseMoveEvent = e => {
             if (this.isZooming) return false
+            if (this.pan) return panMoveEvent(e)
             if (this.dragCandidate) return dragMoveEvent(e)
             if (this.isFrozen) return false
             var p = this.getPointerCtx(e);
@@ -2045,7 +2288,8 @@ export const GraphPack = {
             if (node === this.hoveredNode || this.checkIf(p, "InTooltip", this.hoveredNode)) return false
             if (node && this.checkIf(p, "InZoomed"))
                 this.drawNodeHover(node, true);
-            else if (this.hoveredNode !== this.focusedNode && (node || this.checkIf(p, "InVoid")))
+            // Packing: back to the focused node anywhere inside the root disc, undrawn areas included
+            else if (this.hoveredNode !== this.focusedNode && (node || !this.isTree && this.nodeContains(this.rootNode, ...this.graphPoint(p)) || this.checkIf(p, "InVoid")))
                 this.drawNodeHover(this.focusedNode, true);
 
             return false
@@ -2053,7 +2297,7 @@ export const GraphPack = {
 
         // Entry uses the same target and handoff rules as movement, without arming a drag.
         var canvasMouseEnterEvent = e => {
-            if (this.dragCandidate) return false
+            if (this.dragCandidate || this.pan) return false
             return canvasMouseMoveEvent(e)
         };
 
@@ -2063,7 +2307,7 @@ export const GraphPack = {
                 this.avatarHovered = null;
                 hideUserCard();
             }
-            if (this.isZooming || this.dragCandidate || this.isFrozen) return false
+            if (this.isZooming || this.dragCandidate || this.pan || this.isFrozen) return false
             if (this.$tooltip.contains(e.relatedTarget)) return false
             var p = this.getPointerCtx(e);
             if (!this.checkIf(p, "InCanvas") && !this.checkIf(p, "InTooltip", this.hoveredNode) && this.hoveredNode !== this.focusedNode)
@@ -2178,9 +2422,6 @@ export const GraphPack = {
         this.isFrozen = false;
         this.endDrag();
 
-        // Prime node.ctx (canvas positions) so hover/focus drawing works before the first zoom.
-        this.nodes.forEach(n => this.addNodeCtx(n));
-
         // Keyboard navigation ready on load, unless the user is already in a field
         if (!document.activeElement || document.activeElement === document.body)
             this.$canvas.focus({ preventScroll: true });
@@ -2207,17 +2448,18 @@ export const GraphPack = {
             [this.$canvas, "pointercancel", documentMouseUpEvent],
             [this.$canvas, "contextmenu", contextMenuEvent],
             [this.$canvas, "keydown", canvasKeyDownEvent],
-            //[this.$canvas, "wheel", contextMenuEvent], // or "scroll" ?
+            [this.$canvas, "wheel", canvasWheelEvent],
             [document, "pointerup", documentMouseUpEvent],
             [window, "resize", resizeEvent],
             // Canvas buttons events
             [this.$canvasButtons, "pointerdown", canvasButtonsDown],
             [this.$canvasButtons, "pointerup", canvasButtonsUp],
             [this.$canvasButtons, "pointermove", canvasButtonsMove],
-            // Size metric dropdown item (open/close is done by the global dropdown driver, bulma_drivers.js)
+            // Layout or size metric dropdown item (open/close is done by the global dropdown driver, bulma_drivers.js)
             [this.$canvasMetric, "click", e => {
                 var item = e.target.closest(".dropdown-item");
-                if (item) this.setNodeMetric(item.dataset.metric);
+                if (item?.dataset.layout) this.setNodeLayout(item.dataset.layout);
+                else if (item) this.setNodeMetric(item.dataset.metric);
             }],
             // Tooltip events
             [$subTooltipTension, "mousedown", tooltipTensionClick],
