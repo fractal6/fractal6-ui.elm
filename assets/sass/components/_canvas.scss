@@ -282,9 +282,8 @@
         color: var(--text-strong);
         i { display: none; }
     }
-    // Trigger icon follows the current metric, or the tree layout which ignores it (data-* set by JS)
-    &[data-layout="pack"][data-metric="children"] .button .icon-circle,
-    &[data-layout="pack"][data-metric="tensions"] .button .icon-trending-up,
+    // Trigger icon follows the current layout (data-layout set by JS)
+    &[data-layout="pack"] .button .icon-three-circles,
     &[data-layout="tree"] .button .icon-share {
         display: inline-block;
     }

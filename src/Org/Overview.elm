@@ -1643,15 +1643,12 @@ viewCanvas us isFresh model =
         {- Hidden classes use in graphpack_d3.js -}
         --
         -- Graphpack size metric selector (open state and selection handled by graphpack_d3.js,
-        -- the trigger shows the icon matching the data-metric set by JS, see _canvas.scss)
+        -- the trigger shows the icon matching the data-layout set by JS, see _canvas.scss)
         --
         , let
-            treeIcon =
-                "icon-share"
-
             layouts =
                 [ ( "pack", "icon-three-circles", T.circles )
-                , ( "tree", treeIcon, T.layoutTree )
+                , ( "tree", "icon-share", T.layoutTree )
                 ]
 
             metrics =
@@ -1664,7 +1661,7 @@ viewCanvas us isFresh model =
           in
           div [ id "canvasMetric", class "dropdown is-invisible" ]
             [ button [ class "button is-small", type_ "button", title T.canvasDisplay, attribute "aria-label" T.canvasDisplay, attribute "aria-haspopup" "true" ]
-                (A.icon treeIcon :: List.map (\( _, ic, _ ) -> A.icon ic) metrics)
+                (List.map (\( _, ic, _ ) -> A.icon ic) layouts)
             , div [ class "dropdown-menu" ]
                 [ div [ class "dropdown-content" ]
                     (List.map (viewItem "data-layout") layouts
