@@ -1810,6 +1810,15 @@ viewTension u t model =
                             [ viewCircleTarget OverviewBaseUri model.commonOp "" t.receiver ]
                     ]
                 ]
+            , div [ class "column is-3 pt-0 is-hidden-embed is-hidden-mobile" ]
+                [ div [ class "is-flex is-align-items-center is-justify-content-center", style "height" "100%" ]
+                    [ div
+                        [ class "button is-success is-soft is-small"
+                        , onClick (NewTensionMsg (NTF.OnOpen (FromNameid t.receiver.nameid) Nothing))
+                        ]
+                        [ A.icon0 "icon-plus", text (T.tension model.session.lexicon) ]
+                    ]
+                ]
             ]
         , div [ class "columns is-centered", classList [ ( "is-variable is-4", not (isMobile model.session.screen) ) ] ]
             [ div [ class "column is-9" ]

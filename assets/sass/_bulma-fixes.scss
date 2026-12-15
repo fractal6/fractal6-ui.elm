@@ -51,7 +51,10 @@
             } @else {
                 color: var(--bulma-text);
             }
-            background-color: var(--bulma-#{$name}-soft);
+            // Buttons keep Bulma's lightness-based background, else hover/active deltas are lost.
+            &:not(.button) {
+                background-color: var(--bulma-#{$name}-soft);
+            }
         }
     }
 }
