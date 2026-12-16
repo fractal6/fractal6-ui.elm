@@ -46,11 +46,7 @@
     box-shadow: none;
     @each $name, $pair in $colors {
         &.is-#{$name}.is-soft {
-            @if $name == 'danger' {
-                color: white;
-            } @else {
-                color: var(--bulma-text);
-            }
+            color: var(--bulma-text);
             // Buttons keep Bulma's lightness-based background, else hover/active deltas are lost.
             &:not(.button) {
                 background-color: var(--bulma-#{$name}-soft);

@@ -1812,7 +1812,7 @@ viewTension u t model =
                 ]
             , div [ class "column is-3 pt-0 is-hidden-embed is-hidden-mobile" ]
                 [ div [ class "is-flex is-align-items-center is-justify-content-center", style "height" "100%" ]
-                    [ div
+                    [ button
                         [ class "button is-success is-soft is-small"
                         , onClick (NewTensionMsg (NTF.OnOpen (FromNameid t.receiver.nameid) Nothing))
                         ]
