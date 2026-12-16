@@ -131,6 +131,10 @@ hr {
         margin-left: 25px !important;
         margin-right: 25px !important;
     }
+    @include mobile {
+        margin-left: $mobile-gutter !important;
+        margin-right: $mobile-gutter !important;
+    }
 }
 
 .mt-mobile {

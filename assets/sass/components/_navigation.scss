@@ -367,6 +367,12 @@
             padding-left: 0.75rem;
         }
     }
+    @include mobile {
+        nav.tabs {
+            padding-right: $mobile-gutter;
+            padding-left: $mobile-gutter;
+        }
+    }
 
     .level-left {
         // level-right is hidden
@@ -384,6 +390,9 @@
         margin: 0.75rem 0 0 0;
     }
     @include mobile {
+        // NOTE(gotcha): the page gutter is set through Bulma's gap, not the column padding,
+        // else nested .columns (negative margins) stick out of the viewport.
+        --bulma-column-gap: #{$mobile-gutter};
         & > .columns { // mt-3
             margin: 0.75rem 0 0 0;
         }
@@ -393,6 +402,10 @@
 .top-section {
     margin: 3rem 0 0;
     padding: 0 10px 0;
+    @include mobile {
+        padding: 0 $mobile-gutter 0;
+        --bulma-column-gap: #{$mobile-gutter}; // keeps nested .columns inside the padding
+    }
 
     // Prevent NavbarTop overflow
     & > .columns, &.columns {
@@ -403,13 +416,6 @@
             padding-right: 0;
         }
     }
-}
-
-.dub-top-section {
-    margin-left: -10px;
-    padding-left: 10px;
-    margin-right: -10px;
-    padding-right: 10px;
 }
 
 #welcome {

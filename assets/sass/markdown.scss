@@ -3,6 +3,8 @@
 .markdown-body {
     // Fixes
     color: var(--bulma-text);
+    // Long unbroken strings (URLs) must not widen the page.
+    overflow-wrap: anywhere;
     &.fix-inline > p {
         display: inline;
     }
@@ -170,6 +172,8 @@
         overflow: auto !important;
     }
     table {
+        // Keep whole words: .table-container scrolls instead.
+        overflow-wrap: normal;
         width: auto !important;
         border: 1px solid var(--border-color) !important;
         max-height: 500px;
