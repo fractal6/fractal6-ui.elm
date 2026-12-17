@@ -135,13 +135,24 @@ a > .tension-project-tag:hover {
     }
 }
 
+// FAB hidden state: shrink and fade out, then drop visibility once the fade is over
+// (visibility has no delay on the way back, so the emerge plays at once).
+@mixin fab-hidden {
+    opacity: 0;
+    transform: translateY(16px) scale(0.6);
+    transition: opacity 0.18s ease-in, transform 0.18s ease-in, visibility 0s 0.18s;
+}
+
 // Hide the FAB while a text field has focus (virtual keyboard up on touch devices).
 // NOTE(gotcha): keep this selector standalone, an unsupported :has() in a selector list drops the whole rule.
 body:has(:is(textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=file])):focus) .tensionButton {
-    display: none;
+    @include fab-hidden;
+    visibility: hidden;
 }
 
 .tensionButton {
+    // Emerge: pop up with a slight overshoot
+    transition: opacity 0.25s ease-out, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s;
     position: fixed;
     // https://benfrain.com/easy-css-fix-fixed-positioning-android-2-2-2-3/
     -webkit-backface-visibility: hidden;
@@ -168,6 +179,12 @@ body:has(:is(textarea, select, input:not([type=checkbox], [type=radio], [type=bu
             opacity: 1;
         }
     }
+
+    &.is-invisible { @include fab-hidden; }
+    // Also emerge on first render, when the button is mounted already visible
+    @starting-style { opacity: 0; transform: translateY(16px) scale(0.6); }
+    // !important: also beats the transition of the hidden states
+    @media (prefers-reduced-motion: reduce) { transition: none !important; }
 }
 
 .tensionLight {
