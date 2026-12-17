@@ -4,7 +4,7 @@ Three layers:
 
 - **Elm unit tests** ([elm-test](https://github.com/rtfeldman/node-test-runner)) for pure Elm logic — `tests/Elm/`
 - **JS unit tests** (Jest + jsdom) for the `assets/js/` helpers Elm can't reach — `tests/Js/`
-- **E2E** ([Robot Framework](https://robotframework.org/), Chrome headless) for browser-level behavior — `tests/robot/`
+- **E2E** ([Robot Framework](https://robotframework.org/) + Browser library, headless Chromium) for browser-level behavior — `tests/robot/`
 
 `make test` runs Elm + JS. `make test_elm`, `make test_js`, `make test_e2e` for targeted runs.
 
@@ -39,14 +39,22 @@ Two things to know:
 
 ## E2E
 
-Needs Chrome + matching ChromeDriver, `pip install -r tests/robot/requirements.txt`, and the
-app running (`npm start`, http://localhost:8080).
+Experimental and not reliable: the suites depend on local data and timing (see the `NOTE` at
+the top of each `.robot` file).
+
+Needs the `test` dependency group, the Playwright browsers, and the app running
+(`npm start`, http://localhost:8001):
 
 ```bash
-robot tests/robot/                            # all
-robot tests/robot/scroll_position.robot       # one suite
-robot --test "*Scroll*" tests/robot/          # by name
-robot --outputdir tests/robot/robotresults tests/robot/
+uv sync --group test
+uv run rfbrowser init chromium    # once, and after each robotframework-browser upgrade
+```
+
+```bash
+uv run robot tests/robot/                            # all
+uv run robot tests/robot/scroll_position.robot       # one suite
+uv run robot --test "*Scroll*" tests/robot/          # by name
+uv run robot --outputdir tests/robot/robotresults tests/robot/
 ```
 
 New test: add a `.robot` file in `tests/robot/` following `scroll_position.robot`, fixtures in

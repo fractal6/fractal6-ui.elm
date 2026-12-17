@@ -79,7 +79,7 @@ test_js:
 	npm run test:js
 
 test_e2e:
-	robot --outputdir tests/robot/robotresults tests/robot/
+	uv run robot --outputdir tests/robot/robotresults tests/robot/
 
 #
 # Publish builds in public folder for all LANGS

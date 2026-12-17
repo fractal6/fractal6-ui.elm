@@ -6,3 +6,9 @@ dependencies = [
     "docopt-ng>=0.9.0",
     "fonttools[woff]>=4.68.0",
 ]
+
+[dependency-groups]
+test = [
+    "robotframework>=7.5.1",
+    "robotframework-browser>=21.1.0",
+]
