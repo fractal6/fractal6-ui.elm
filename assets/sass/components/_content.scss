@@ -20,6 +20,11 @@
         }
     }
 
+    // Cancel Bulma's negative .columns margin: the column padding becomes the gutter.
+    @include tablet-only {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
     @include desktop-only {
         margin-left: 4.16% !important;
         margin-right: 4.16% !important;

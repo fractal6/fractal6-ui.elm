@@ -79,13 +79,6 @@
     margin: 0.1rem 0;
 }
 
-.is-left-mobile {
-    @include mobile {
-        left: 0 !important;
-        right: 0 !important;
-    }
-}
-
 hr {
     background-color: var(--border-color-lighter);
     height: 1px !important;

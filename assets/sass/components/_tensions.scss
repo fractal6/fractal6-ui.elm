@@ -135,6 +135,12 @@ a > .tension-project-tag:hover {
     }
 }
 
+// Hide the FAB while a text field has focus (virtual keyboard up on touch devices).
+// NOTE(gotcha): keep this selector standalone, an unsupported :has() in a selector list drops the whole rule.
+body:has(:is(textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=file])):focus) .tensionButton {
+    display: none;
+}
+
 .tensionButton {
     position: fixed;
     // https://benfrain.com/easy-css-fix-fixed-positioning-android-2-2-2-3/
@@ -245,6 +251,14 @@ a > .tension-project-tag:hover {
 
     > .level {
         justify-content: start;
+
+        // Mobile: anchor the search panels on the row so they follow its scroll and span its width
+        // (else they resolve against the fixed .side-menu and ignore the .main-block scroll).
+        @include mobile {
+            position: relative;
+            nav.panel.dropList { @include fill-anchor-row; }
+        }
+
         .level-left {
             font-size: 0.75rem;
             font-weight: bold;

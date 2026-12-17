@@ -94,6 +94,23 @@
     flex-direction: row;
 }
 
+// Inline at every width, wrapping items as they overflow
+// (.level stacks on mobile, .level.is-mobile overflows).
+.level.is-wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+
+    .level-left,
+    .level-right {
+        flex-direction: row;
+        flex-wrap: wrap;
+        flex-shrink: 1;
+        min-width: 0;
+        row-gap: 0.5rem;
+    }
+}
+
 // Bulma's 1rem (3rem for links) is too airy for our menus.
 .dropdown-item,
 a.dropdown-item,

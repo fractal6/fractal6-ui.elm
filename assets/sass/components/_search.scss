@@ -109,6 +109,17 @@
     }
 }
 
+// Mobile: anchor the label/author search panels on the filter row instead of their button,
+// so they span the row width (display: flex makes the row full width, not shrink-wrapped).
+@include mobile {
+    #searchBarTensions .flex-gap {
+        display: flex;
+        position: relative;
+        .filterBar > .control:not(.dropdown) { position: static; }
+        .dropList { @include fill-anchor-row; }
+    }
+}
+
 #searchList {
     //top: 100% !important;
     position: absolute !important;

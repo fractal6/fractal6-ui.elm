@@ -842,26 +842,31 @@ viewTitle t model =
         isAuthor =
             t.createdBy.username == uctx.username
     in
-    div [ class "is-flex is-justify-content-space-between is-align-items-center" ]
-        [ a
+    viewTitleBar ((model.isTensionAdmin || isAuthor) && getTensionNode t == Nothing) <|
+        a
             [ class "title tensionTitle discrete-link"
             , target "_blank"
             , href (toLink TensionBaseUri t.receiver.nameid [ t.id ])
             ]
             [ text t.title ]
-        , div [ class "is-flex is-align-items-center" ]
-            [ if (model.isTensionAdmin || isAuthor) && getTensionNode t == Nothing then
+
+
+{-| Title, then the edit button (if allowed), with the close button pinned on the right.
+-}
+viewTitleBar : Bool -> Html Msg -> Html Msg
+viewTitleBar canEdit titleHtml =
+    div [ class "is-flex is-align-items-baseline" ]
+        [ div [ class "is-flex is-align-items-baseline is-justify-content-space-between is-flex-grow-1" ]
+            [ titleHtml
+            , showIf canEdit <|
                 span
-                    [ class "is-small button-light mr-4"
+                    [ class "is-small button-light is-flex-shrink-0 ml-3"
                     , title T.editTitle
                     , onClick DoChangeTitle
                     ]
                     [ A.icon "icon-edit-2" ]
-
-              else
-                text ""
-            , button [ class "delete", onClick OnClose ] []
             ]
+        , button [ class "delete is-flex-shrink-0 ml-4", onClick OnClose ] []
         ]
 
 
@@ -905,7 +910,7 @@ viewTitleEdit new old result =
 
 viewSubTitle : SessionCommon -> TensionPanel -> Model -> Html Msg
 viewSubTitle session t model =
-    div [ class "tensionSubtitle level mt-4" ]
+    div [ class "tensionSubtitle level is-wrap mt-4" ]
         [ div [ class "level-left" ] <|
             List.map (div [ class "level-item" ] << List.singleton) <|
                 [ span
@@ -1004,7 +1009,7 @@ viewTensionSidePane t model =
     in
     div [ class "tensionSidePane" ]
         [ -- Assignees/User select
-          div [ class "level" ]
+          div [ class "level is-mobile" ]
             [ div [ class "level-left" ] [ text T.assignees ]
             , div
                 [ class "level-item"
@@ -1030,7 +1035,7 @@ viewTensionSidePane t model =
 
         -- Label select
         , div
-            [ class "level"
+            [ class "level is-mobile"
             ]
             [ div [ class "level-left" ] [ text T.labels ]
             , div
@@ -1131,23 +1136,8 @@ viewPanelDraft draft model =
 
                   else
                     div []
-                        [ div [ class "level" ]
-                            [ text draft.title
-                            , div [ class "level-right" ]
-                                [ if model.isTensionAdmin || isAuthor then
-                                    div
-                                        [ class "is-small button-light mr-4"
-                                        , title T.editTitle
-                                        , onClick DoChangeTitle
-                                        ]
-                                        [ A.icon "icon-edit-2" ]
-
-                                  else
-                                    text ""
-                                , button [ class "delete ", onClick OnClose ] []
-                                ]
-                            ]
-                        , div [ class "tensionSubtitle mt-3 level" ]
+                        [ viewTitleBar (model.isTensionAdmin || isAuthor) (span [] [ text draft.title ])
+                        , div [ class "tensionSubtitle mt-3 level is-wrap" ]
                             [ div [ class "level-left" ]
                                 [ span [ class "level-item tag is-rounded has-background-tag" ]
                                     [ div [ class "help my-2" ] [ A.icon1 "icon-circle-draft" "Draft" ] ]
@@ -1188,10 +1178,8 @@ viewDraftComment session isAdmin isEdit result form draft =
             [ div [ class "message-body" ]
                 [ div []
                     [ showIf (isAdmin || isAuthor) <|
-                        div [ class "level mb-0", style "margin-top" "-10px" ]
-                            [ div [ class "level-left" ] []
-                            , div [ class "level-right help button-light", onClick DoChangeMessage ] [ text T.edit ]
-                            ]
+                        div [ class "is-flex is-justify-content-flex-end", style "margin-top" "-10px" ]
+                            [ div [ class "help button-light", onClick DoChangeMessage ] [ text T.edit ] ]
                     , case message of
                         "" ->
                             div [ class "help is-italic" ] [ text T.noMessageProvided ]
@@ -1296,7 +1284,7 @@ viewDraftSidePane d model =
     in
     div [ class "tensionSidePane" ]
         ([ -- Assignees/User select
-           div [ class "level" ]
+           div [ class "level is-mobile" ]
             [ div [ class "level-left" ] [ text T.assignees ]
             , div
                 [ class "level-item"
@@ -1321,7 +1309,7 @@ viewDraftSidePane d model =
             ]
 
          -- Label select
-         , div [ class "level" ]
+         , div [ class "level is-mobile" ]
             [ div [ class "level-left" ] [ text T.labels ]
             , div
                 [ class "level-item"

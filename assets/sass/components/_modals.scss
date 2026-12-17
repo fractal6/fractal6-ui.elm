@@ -96,6 +96,12 @@ html.has-modal-active, html.has-modal-active2 {
     visibility: hidden;
     cursor: initial; // when modal nested in a button for example (the case for Tooltip Action Panel)
 
+    // Page side gutter: padding here rather than a margin on the children, so a .modal-card
+    // nested in a .modal-content doesn't get it twice.
+    @include mobile {
+        padding: 0 $mobile-gutter;
+    }
+
     &.is-active {
         visibility: visible;
         z-index: 40; // default
@@ -154,9 +160,10 @@ html.has-modal-active, html.has-modal-active2 {
     }
 
     .modal-content, .modal-card {
+        // Full available width on mobile: the size variants below only apply from tablet
         @include mobile {
-            width: 98%;
-            margin: 0 1%;
+            width: 100%;
+            margin: 0;
             max-height: calc(var(--vvh, 100vh) - 20px);
         }
         @include tablet {
@@ -170,19 +177,14 @@ html.has-modal-active, html.has-modal-active2 {
                 margin: 0px 20px;
                 max-height: calc(var(--vvh, 100vh) - 40px);
             }
-        }
-        &.is-small {
-            max-width: 400px;
-            min-width: 300px;
-            .modal-card {
+            &.is-small {
                 max-width: 400px;
                 min-width: 300px;
+                .modal-card {
+                    max-width: 400px;
+                    min-width: 300px;
+                }
             }
-        }
-        &.is-huge {
-            width: 100%;
-            margin: 0px 20px;
-            max-height: calc(var(--vvh, 100vh) - 40px);
         }
         &.is-image {
             text-align: center;
@@ -199,7 +201,9 @@ html.has-modal-active, html.has-modal-active2 {
     // Textarea zone & preview (scoped to tensionModal to avoid expanding other modals)
     &#tensionModal {
         .modal-content, .modal-card {
-            width: auto;
+            @include tablet {
+                width: auto;
+            }
             .textarea {
                 resize: both;
             }
@@ -214,6 +218,18 @@ html.has-modal-active, html.has-modal-active2 {
         }
         .panel-heading {
             border-radius: 0;
+            // Mobile: anchor the header dropdown menus (type, target) to the heading rather than
+            // their trigger, so they open below it within the modal width.
+            @include mobile {
+                position: relative;
+                .dropdown {
+                    position: static;
+                }
+                // The target menu is right-aligned (.is-right): don't let it overflow the left edge
+                #target-menu, #target-menu .dropdown-content {
+                    max-width: 100%;
+                }
+            }
         }
         .recipients-wrapper {
             max-width: 285px;
@@ -389,7 +405,8 @@ html.has-modal-active, html.has-modal-active2 {
             max-width: $modal-width !important;
         }
         @include mobile {
-            max-width: 98vw;
+            @include fill-anchor-row;
+            padding-right: 0;
         }
     }
 

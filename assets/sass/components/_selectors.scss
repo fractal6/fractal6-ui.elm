@@ -54,6 +54,14 @@
         left: 0;
         z-index: 25;
     }
+
+    // Mobile: anchor the panel on the positioned ancestor (the row) instead of the button,
+    // so it spans the row width.
+    @include mobile {
+        position: static;
+        > .is-reversed { right: 0; }
+        .dropList { @include fill-anchor-row; }
+    }
 }
 
 .panel {

@@ -51,7 +51,7 @@ type alias DropdownData msg =
             , button_cls = "is-small is-rounded has-border is-wrapped is-inline-block"
             , button_html = span [] [ text form.target.name, span [ class "ml-2 icon-chevron-down1" ] [] ]
             , msg = OnTargetClick
-            , menu_cls = "is-right is-left-mobile"
+            , menu_cls = "is-right"
             , content_cls = "has-border p-0"
             , content_html = viewSelectorTree (OnUpdate tree_data) [ model.nodeDoc.form.target.nameid ] tree_data
             }

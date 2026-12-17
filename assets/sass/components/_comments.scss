@@ -137,6 +137,7 @@ textarea.is-dragover {
         // Toolbar must not widen the input (same trick as .pending-files): scroll it instead.
         contain: inline-size;
         flex: 1;
+        min-width: 0;
         overflow-x: auto;
         scrollbar-width: none;
         &::-webkit-scrollbar { display: none; }

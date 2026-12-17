@@ -213,7 +213,7 @@ view op (State model) =
 
 viewPathContextEmbed : Op -> Model -> Html Msg
 viewPathContextEmbed op model =
-    nav [ class "level" ]
+    nav [ class "level is-wrap" ]
         [ div [ class "level-left" ] [ viewPath model.session.file_server_url model.baseUri model.uriQuery op.isRootArchived op.path_data ]
         ]
 
@@ -238,7 +238,7 @@ viewPathContext op model =
             else
                 ( "icon-eye", T.watch, T.watchThisOrganisation )
     in
-    nav [ class "level" ]
+    nav [ class "level is-wrap" ]
         [ div [ class "level-left" ] [ viewPath model.session.file_server_url model.baseUri model.uriQuery op.isRootArchived op.path_data ]
         , div [ class "level-right" ]
             [ case op.path_data of
@@ -249,7 +249,8 @@ viewPathContext op model =
                         , title watch_title
                         , onClick OnToggleWatch
                         ]
-                        [ A.icon1 watch_icon watch_txt
+                        [ span [ class "is-flex is-align-items-center" ]
+                            [ A.icon watch_icon, span [ class "ml-2 is-hidden-mobile" ] [ text watch_txt ] ]
                         , case unwrap 0 .n_watchers op.orgaInfo of
                             0 ->
                                 text ""

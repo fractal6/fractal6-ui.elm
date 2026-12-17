@@ -1797,17 +1797,24 @@ viewCommentInputHeader op targetid form =
     let
         isMdHelpOpen =
             Dict.get ("isMdHelpOpen" ++ targetid) form.post == Just "true"
+
+        -- Label on tablet+, icon only on mobile
+        viewTab mode label icon =
+            li [ classList [ ( "is-active", form.viewMode == mode ) ] ]
+                [ a [ onClickSafe (op.onChangeViewMode mode), target "_blank", title label ]
+                    [ span [ class "is-hidden-mobile" ] [ text label ], span [ class "is-hidden-tablet" ] [ A.icon icon ] ]
+                ]
     in
-    div [ class "level commentHeader" ]
+    div [ class "level is-mobile commentHeader" ]
         [ div [ class "level-left" ]
             [ div [ class "tabs is-boxed is-small" ]
                 [ ul []
-                    [ li [ classList [ ( "is-active", form.viewMode == Write ) ] ] [ a [ onClickSafe (op.onChangeViewMode Write), target "_blank" ] [ text T.write ] ]
-                    , li [ classList [ ( "is-active", form.viewMode == Preview ) ] ] [ a [ onClickSafe (op.onChangeViewMode Preview), target "_blank" ] [ text T.preview ] ]
+                    [ viewTab Write T.write "icon-edit-2"
+                    , viewTab Preview T.preview "icon-eye"
                     ]
                 ]
             ]
-        , div [ class "level-right is-hidden-mobile" ]
+        , div [ class "level-right" ]
             [ div [ onClick (op.onRichText targetid "Heading"), title T.headingText ] [ text "H" ]
             , div [ onClick (op.onRichText targetid "Bold"), title T.boldText ] [ strong [] [ text "B" ] ]
             , div [ onClick (op.onRichText targetid "Italic"), title T.italicText ] [ span [ class "is-italic" ] [ text "I" ] ]
@@ -1857,7 +1864,7 @@ viewCommentTextarea session targetid opts form userInput emojiPicker tensionPick
         ( max_len, min_len ) =
             if isMobile session.screen then
                 if opts.isModal then
-                    ( session.screen.h // 2 // 38, 2 )
+                    ( session.screen.h // 2 // 38, 4 )
 
                 else
                     ( session.screen.h * 2 // 3 // 38, 4 )

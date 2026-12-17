@@ -105,7 +105,6 @@ type alias Model =
     , isTargetOpen : String
     , isTypeOpen : String
     , expanded_lines : ExpandedLines
-    , freezeOutsideClick : Bool
 
     -- switching tab
     , activeTab : TensionTab
@@ -218,7 +217,6 @@ initModel session =
     , isTargetOpen = ""
     , isTypeOpen = ""
     , expanded_lines = Dict.empty
-    , freezeOutsideClick = False
 
     -- Role/Circle
     , nodeStep = RoleAuthorityStep -- will change
@@ -665,8 +663,6 @@ type Msg
       PushTension (GqlData AddedTension -> Msg)
     | OnSubmit Bool (Time.Posix -> Msg)
     | GotPath Bool (GqlData LocalGraph) -- GraphQL
-    | OnOutsideTreeClickClose
-    | UnfreezeOutsideClick
       -- Modal control
     | SetIsActive2 Bool
     | OnOpen NewTensionInput (Maybe DraftConversion)
@@ -804,16 +800,6 @@ update_ apis message model =
 
                 _ ->
                     ( { model | path_data = result }, noOut )
-
-        OnOutsideTreeClickClose ->
-            if model.freezeOutsideClick then
-                ( model, noOut )
-
-            else
-                ( { model | freezeOutsideClick = True }, out0 [ Ports.outsideClickClose "closeTreeSelFromJs" "tree-selector" True, sendSleep UnfreezeOutsideClick 250 ] )
-
-        UnfreezeOutsideClick ->
-            ( { model | freezeOutsideClick = False }, noOut )
 
         -- Modal control
         SetIsActive2 v ->
@@ -1097,15 +1083,13 @@ update_ apis message model =
             case model.isTargetOpen of
                 "" ->
                     if id_ /= "" then
-                        ( { model | isTargetOpen = id_ }
-                        , out0 [ Ports.requireTreeData, sendSleep OnOutsideTreeClickClose 250 ]
-                        )
+                        ( { model | isTargetOpen = id_ }, out0 [ Ports.requireTreeData ] )
 
                     else
                         ( model, noOut )
 
                 _ ->
-                    ( { model | isTargetOpen = "" }, out0 [ Ports.click "" ] )
+                    ( { model | isTargetOpen = "" }, noOut )
 
         OnTypeClick id_ ->
             ( { model | isTypeOpen = ternary (model.isTypeOpen == "") id_ "" }, noOut )
@@ -1765,7 +1749,7 @@ subscriptions (State model) =
                 []
            )
         ++ (if model.isTargetOpen /= "" then
-                [ Ports.closeTreeSelFromJs (always (OnTargetClick ""))
+                [ Events.onMouseUp (Dom.outsideClickClose "target-selector" (OnTargetClick ""))
                 , Events.onKeyUp (Dom.key "Escape" (OnTargetClick ""))
                 ]
 
@@ -1877,7 +1861,7 @@ viewStep tree_data (State model) =
 viewHeader : GqlData NodesDict -> Model -> Html Msg
 viewHeader tree_data model =
     div [ class "panel-heading pt-2 pb-2" ]
-        [ div [ class "level modal-card-title is-size-6" ]
+        [ div [ class "level is-wrap modal-card-title is-size-6" ]
             [ -- div [ class "level-left is-hidden" ]
               --   [ div [ class "has-text-weight-semibold", style "margin-left" "-8px" ] [ textT model.txt.title ] ]
               div [ class "level-left" ]
@@ -2009,7 +1993,7 @@ viewRecipients tree_data model =
         isOpen =
             model.isTargetOpen /= ""
     in
-    div [ class "recipients-wrapper" ]
+    div [ id "target-selector", class "recipients-wrapper" ]
         [ -- @DEBUG: emitter is ignored now...
           span [ class "is-discrete recipients-label" ] [ textH (T.to_in ++ ":" ++ space_) ]
         , B.dropdownLight
@@ -2022,7 +2006,7 @@ viewRecipients tree_data model =
                     [ span [ class "button is-small is-rounded has-border is-wrapped is-inline-block" ]
                         [ text form.target.name, i [ class "ml-2 icon-chevron-down1 icon-tiny" ] [] ]
                     ]
-            , menu_cls = "is-right is-left-mobile"
+            , menu_cls = "is-right"
             , content_cls = "p-0 has-border-light"
             , content_html = viewSelectorTree (OnChangeTensionTarget tree_data) OnToggleDropdownRoles [ model.nodeDoc.form.target.nameid ] "" model.expanded_lines tree_data
             , msg = ternary isOpen (OnTargetClick "") (OnTargetClick "something")
@@ -2214,21 +2198,21 @@ viewTension tree_data model =
 
                     -- Assignees on own line if has selections
                     , showIf hasAssignees <|
-                        div [ class "mb-2" ]
+                        div [ class "is-relative mb-2" ]
                             [ UserSearchPanel.viewNew assigneesOp model.assigneesPanel
                                 |> Html.map UserSearchPanelMsg
                             ]
 
                     -- Labels on own line if has selections
                     , showIf hasLabels <|
-                        div [ class "mb-2" ]
+                        div [ class "is-relative mb-2" ]
                             [ LabelSearchPanel.viewNew labelsOp model.labelsPanel
                                 |> Html.map LabelSearchPanelMsg
                             ]
 
                     -- Projects on own line if has selections
                     , showIf hasProjects <|
-                        div [ class "mb-2" ]
+                        div [ class "is-relative mb-2" ]
                             [ ProjectSearchPanel.viewNew projectsOp model.projectsPanel
                                 |> Html.map ProjectSearchPanelMsg
                             ]

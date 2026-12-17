@@ -1787,7 +1787,7 @@ viewTension u t model =
                           else
                             text ""
                         ]
-                , div [ class "tensionSubtitle level" ]
+                , div [ class "tensionSubtitle level is-wrap" ]
                     [ div [ class "level-left" ] <|
                         List.map (div [ class "level-item" ] << List.singleton) <|
                             [ span

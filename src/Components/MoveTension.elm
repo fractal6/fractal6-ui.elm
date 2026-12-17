@@ -69,7 +69,6 @@ type alias Model =
     , form : MoveForm
     , expanded_lines : ExpandedLines
     , isTargetOpen : String
-    , freezeOutsideClick : Bool
 
     -- Blob
     , blob : Maybe Blob
@@ -127,7 +126,6 @@ initModel session =
     , decoded_type_m = Nothing
     , expanded_lines = Dict.empty
     , isTargetOpen = ""
-    , freezeOutsideClick = False
 
     -- Common
     , empty = {}
@@ -257,8 +255,6 @@ type Msg
     | OnCloseSafe String String
     | OnReset
     | OnTargetClick String
-    | OnOutsideTreeClickClose
-    | UnfreezeOutsideClick
       -- Data
     | OnChangePost String String
     | OnChangeTarget Node
@@ -344,25 +340,13 @@ update_ apis message model =
             case model.isTargetOpen of
                 "" ->
                     if id_ /= "" then
-                        ( { model | isTargetOpen = id_ }
-                        , out0 [ sendSleep OnOutsideTreeClickClose 250 ]
-                        )
+                        ( { model | isTargetOpen = id_ }, noOut )
 
                     else
                         ( model, noOut )
 
                 _ ->
-                    ( { model | isTargetOpen = "" }, out0 [ Ports.click "" ] )
-
-        OnOutsideTreeClickClose ->
-            if model.freezeOutsideClick then
-                ( model, noOut )
-
-            else
-                ( { model | freezeOutsideClick = True }, out0 [ Ports.outsideClickClose "closeTreeSelFromJs" "tree-selector" True, sendSleep UnfreezeOutsideClick 250 ] )
-
-        UnfreezeOutsideClick ->
-            ( { model | freezeOutsideClick = False }, noOut )
+                    ( { model | isTargetOpen = "" }, noOut )
 
         -- Data
         OnChangePost field value ->
@@ -553,7 +537,7 @@ subscriptions (State model) =
                 []
            )
         ++ (if model.isTargetOpen /= "" then
-                [ Ports.closeTreeSelFromJs (always (OnTargetClick ""))
+                [ Events.onMouseUp (Dom.outsideClickClose "move-target-selector" (OnTargetClick ""))
                 , Events.onKeyUp (Dom.key "Escape" (OnTargetClick ""))
                 ]
 
@@ -657,7 +641,7 @@ viewModalContent tree_data model =
         , div [ class "modal-card-body" ]
             [ div [ class "level is-flex-inline" ]
                 [ span [ class "level-right" ] [ text (T.newReceiver ++ ":") ]
-                , div [ class "level-item" ]
+                , div [ id "move-target-selector", class "level-item" ]
                     [ B.dropdownLightDefault
                         { dropdown_id = "target-menu"
                         , isOpen = isTargetOpen

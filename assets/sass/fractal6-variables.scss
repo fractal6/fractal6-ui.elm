@@ -36,6 +36,15 @@ $border-size: 2px;
 $border-size-small: 1px;
 $mobile-gutter: 8px; // page side gutter on mobile
 
+// Stretch an absolute menu/panel across its positioned ancestor (the row it is anchored on).
+// NOTE(gotcha): !important beats the inline width set by the INHERIT_WIDTH port.
+@mixin fill-anchor-row {
+    left: 0;
+    right: 0;
+    width: auto !important;
+    max-width: none;
+}
+
 // Navbar
 $navbar-height: 2.4rem;
 $navbar-item-img-max-height: 1.5rem;
