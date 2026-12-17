@@ -21,5 +21,5 @@ modal) close on keydown, so a keyup guard reads stale state.
 | File | Role |
 |---|---|
 | `src/Components/CardPanel.elm` | reference implementation: `hasEscConsumer` + guarded `onKeyDown` |
-| `src/Components/Comments.elm` | `hasEscConsumer` aggregating emoji picker, `@`-mention, confirm modal, highlighted comment |
+| `src/Components/Comments.elm` | `hasEscConsumer` aggregating emoji picker, `@`-mention, confirm modal, highlighted comment; `viewUpdateInput` cancels an unchanged comment edit on ESC (element `keydown` with `stopPropagation`, so parents don't close too) |
 | `src/Components/UserSearchPanel.elm`, `LabelSearchPanel.elm` | `isOpen_` getters used by the guard |

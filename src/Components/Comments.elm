@@ -65,7 +65,7 @@ import Fractale.User exposing (UserState(..), uctxFromUser)
 import Fractale.View exposing (statusColorReverse, viewTensionDateAndUserC, viewUpdated, viewUser0, viewUser2)
 import Html exposing (Html, a, br, button, div, hr, li, p, span, strong, text, textarea, ul)
 import Html.Attributes exposing (attribute, class, classList, disabled, href, id, placeholder, rows, style, target, title, type_, value)
-import Html.Events exposing (onClick, onInput)
+import Html.Events exposing (custom, onClick, onInput)
 import Html.Lazy as Lazy
 import Iso8601 exposing (fromTime, toTime)
 import Json.Decode as JD
@@ -1580,8 +1580,19 @@ viewUpdateInput session comment form_ result userInput emojiPicker tensionPicker
 
         commentOpts =
             {}
+
+        -- Escape cancels only an untouched edit, and not while an inner widget owns it.
+        -- stopPropagation keeps parents (e.g. CardPanel) from also closing on it.
+        canEscape =
+            not isSendable
+                && not (EmojiPicker.isOpen_ emojiPicker || TensionPicker.isOpen_ tensionPicker || UserInput.isOpen_ userInput)
+
+        onEscape =
+            custom "keydown" <|
+                JD.map (\msg -> { message = msg, stopPropagation = True, preventDefault = True })
+                    (Dom.key "Escape" (OnCancelComment comment.createdAt))
     in
-    div [ class "message commentMessage commentInput" ]
+    div (class "message commentMessage commentInput" :: ternary canEscape [ onEscape ] [])
         [ div [ class "message-header has-arrow-left" ] [ viewCommentInputHeader opHeader "updateCommentInput" form ]
         , div [ class "message-body submitFocus" ]
             [ div [ class "field" ]
