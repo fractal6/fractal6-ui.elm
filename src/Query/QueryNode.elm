@@ -274,10 +274,11 @@ queryOrgaNode url nameids msg =
     makeGQLQuery url
         (Query.queryNode
             (nodeExtFilter nameids NodeOrderable.UpdatedAt True)
-            (SelectionSet.map3 OrgaNode
+            (SelectionSet.map4 OrgaNode
                 Schema.Object.Node.name
                 Schema.Object.Node.nameid
                 nodeAvatarPayload
+                Schema.Object.Node.visibility
             )
         )
         (RemoteData.fromResult >> decodeResponse nodesDecoder >> msg)

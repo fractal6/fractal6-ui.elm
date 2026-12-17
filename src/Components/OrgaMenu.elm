@@ -28,7 +28,7 @@ import Components.ModalConfirm as ModalConfirm exposing (ModalConfirm, TextMessa
 import Components.Out as O exposing (noOut, out0, out2)
 import Fractale.Routing exposing (NodeFocus)
 import Fractale.User exposing (UserState(..), getRootids, uctxFromUser)
-import Fractale.View exposing (viewOrga0)
+import Fractale.View exposing (viewOrga0, visibility2icon)
 import Generated.Route as Route exposing (toHref)
 import Html exposing (Html, a, div, i, span, text)
 import Html.Attributes exposing (class, classList, href, id, style, title)
@@ -39,9 +39,11 @@ import Maybe exposing (withDefault)
 import ModelSchema exposing (..)
 import Ports
 import Query.QueryNode exposing (queryOrgaNode)
+import Schema.Enum.NodeVisibility as NodeVisibility
 import Session exposing (Apis, GlobalCmd(..), SessionCommon)
 import Task
 import Utils.Cmd exposing (send, sendSleep)
+import Utils.Html exposing (showIf)
 
 
 type State
@@ -404,5 +406,8 @@ viewOrga url focus x =
         , onMouseEnter (OnOrgHover (Just x.nameid) x.name)
         , onMouseLeave (OnOrgHover Nothing "")
         ]
-        [ viewOrga0 True url x.avatar x.nameid
+        [ span [ class "orga-icon" ]
+            [ viewOrga0 True url x.avatar x.nameid
+            , showIf (x.visibility /= NodeVisibility.Public) <| span [ class "orga-icon-badge", title (NodeVisibility.toString x.visibility) ] [ A.icon (visibility2icon x.visibility) ]
+            ]
         ]

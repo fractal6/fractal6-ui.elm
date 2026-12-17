@@ -64,6 +64,25 @@
         border-left: solid 4px var(--link);
     }
 }
+// Orga avatar with a visibility badge cut into its bottom-right corner
+.orga-icon {
+    position: relative;
+    display: inline-flex;
+}
+.orga-icon-badge {
+    position: absolute;
+    right: -0.25em;
+    bottom: -0.1em;
+    display: flex;
+    padding: 2px;
+    border-radius: 50%;
+    color: var(--text);
+    background-color: var(--orga-menu-background-color);
+    pointer-events: none;
+    i {
+        font-size: 0.65rem;
+    }
+}
 
 #tree-menu {
     z-index: 10;

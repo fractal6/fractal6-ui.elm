@@ -287,6 +287,7 @@ type alias OrgaNode =
     { name : String
     , nameid : String
     , avatar : Maybe String
+    , visibility : NodeVisibility.NodeVisibility
     }
 
 
