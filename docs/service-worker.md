@@ -41,3 +41,5 @@ The "New Version Released" banner (`Components/Navbar.elm`) and the `forceReload
 - `Cache-Control: public, max-age=31536000, immutable` on `/static/*`.
 
 `no-cache` on the SW file itself ensures the browser always sees a new `service-worker.js` after a deploy, which triggers the install/activate cycle and the cache cleanup above.
+
+For the installable-app side of the PWA (manifest, icons, and why we ship a PWA instead of Electron/Tauri), see `docs/desktop-app.md`.
