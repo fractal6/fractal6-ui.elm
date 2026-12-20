@@ -11,6 +11,17 @@ var App = require( '../src/Main' );
 
 window.addEventListener('load', _ => {
 
+    // API configuration - read from window.FRACTALE_API if available,
+    // otherwise fall back to webpack-defined constants (AUTH_API, GRAPHQL_API, etc.)
+    var fractaleApi = window.FRACTALE_API || {
+        auth: typeof AUTH_API !== 'undefined' ? AUTH_API : '',
+        gql: typeof GRAPHQL_API !== 'undefined' ? GRAPHQL_API : '',
+        rest: typeof REST_API !== 'undefined' ? REST_API : '',
+        file: typeof FILE_API !== 'undefined' ? FILE_API : '',
+        file_server_url: typeof FILE_SERVER_URL !== 'undefined' ? FILE_SERVER_URL : '',
+        assets: typeof ASSETS_API !== 'undefined' ? ASSETS_API : ''
+    };
+
     // Local session
     // --
     // User session
@@ -56,12 +67,12 @@ window.addEventListener('load', _ => {
                 tree_menu: tree_menu,
                 drafts: drafts,
                 apis: {
-                    auth: AUTH_API,
-                    gql: GRAPHQL_API,
-                    rest: REST_API,
-                    file: FILE_API,
-                    file_server_url: FILE_SERVER_URL,
-                    assets: ASSETS_API,
+                    auth: fractaleApi.auth,
+                    gql: fractaleApi.gql,
+                    rest: fractaleApi.rest,
+                    file: fractaleApi.file,
+                    file_server_url: fractaleApi.file_server_url,
+                    assets: fractaleApi.assets,
                     client_version: VERSION,
                 },
                 screen: { w: window.innerWidth, h: window.innerHeight },

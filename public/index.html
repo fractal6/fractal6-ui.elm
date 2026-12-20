@@ -36,6 +36,16 @@
                 if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
             })();
         </script>
+        <script>
+            window.FRACTALE_API = window.FRACTALE_API || {
+                auth: 'http://localhost:8484/auth',
+                gql: 'http://localhost:8484/api',
+                rest: 'http://localhost:8484/q',
+                file: 'http://localhost:8484/file',
+                file_server_url: 'http://localhost:8484',
+                assets: 'http://localhost:8484/assets'
+            };
+        </script>
     </head>
 
     <body>

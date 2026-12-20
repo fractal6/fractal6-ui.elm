@@ -28,38 +28,15 @@ module.exports = (env, argv) => {
     const watchCssOnly = env.WATCH_CSS_ONLY === 'true';
 
     var DEFAULT_LANG = env.lang !== undefined ? env.lang.toUpperCase() : "EN";
-    var API_URL;
-    if (isDev || CMD == 'webprod' || env.debug == "test") {
-        API_URL = {
-            auth: 'http://localhost:8484/auth',
-            graphql: 'http://localhost:8484/api',
-            rest: 'http://localhost:8484/q',
-            file: 'http://localhost:8484/file',
-            file_server_url: 'http://localhost:8484',
-            assets: 'http://localhost:8484/assets'
-            // @debug: CORS error.
-            // Would it be possible to get that data from the browser? CORS doesn seems to allow it.
-            //assets: 'https://gitlab.com/fractal6/doc/-/raw/master/data'
-        }
-    } else if (isProd && env.debug == "public_build") {
-        API_URL = {
-            auth: 'http://localhost:8888/auth',
-            graphql: 'http://localhost:8888/api',
-            rest: 'http://localhost:8888/q',
-            file: 'http://localhost:8888/file',
-            file_server_url: 'http://localhost:8888',
-            assets: 'http://localhost:8888/assets'
-        }
-    } else if (isProd) {
-        API_URL = {
-            auth: 'https://api.fractale.co/auth',
-            graphql: 'https://api.fractale.co/api',
-            rest: 'https://api.fractale.co/q',
-            file: 'https://api.fractale.co/file',
-            file_server_url: 'https://api.fractale.co',
-            assets: 'https://api.fractale.co/assets'
-        }
-    }
+
+    var API_URL = {
+        auth: process.env.API_AUTH || 'http://localhost:8484/auth',
+        graphql: process.env.API_GRAPHQL || 'http://localhost:8484/api',
+        rest: process.env.API_REST || 'http://localhost:8484/q',
+        file: process.env.API_FILE || 'http://localhost:8484/file',
+        file_server_url: process.env.API_FILE_SERVER_URL || 'http://localhost:8484',
+        assets: process.env.API_ASSETS || 'http://localhost:8484/assets'
+    };
 
     // entry and output path/filename variables
     const entryPath = path.join(__dirname, 'public/index.js');
