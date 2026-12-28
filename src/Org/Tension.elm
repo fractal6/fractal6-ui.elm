@@ -1571,7 +1571,7 @@ subscriptions : Global.Model -> Model -> Sub Msg
 subscriptions _ model =
     [ Ports.uctxPD Ports.loadUserCtxFromJs LogErr UpdateUctx
     ]
-        ++ (HelperBar.subscriptions |> List.map (\s -> Sub.map HelperBarMsg s))
+        ++ (HelperBar.subscriptions model.helperBar |> List.map (\s -> Sub.map HelperBarMsg s))
         ++ (Help.subscriptions |> List.map (\s -> Sub.map HelpMsg s))
         ++ (NTF.subscriptions model.tensionForm |> List.map (\s -> Sub.map NewTensionMsg s))
         ++ (ActionPanel.subscriptions model.actionPanel |> List.map (\s -> Sub.map ActionPanelMsg s))

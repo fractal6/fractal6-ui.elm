@@ -342,6 +342,18 @@
                 border-radius: 6px;
             }
         }
+        // Sub-circles picker: restore the dropdown look over the breadcrumb links one.
+        #subcircles-menu {
+            width: max-content;
+            max-width: min(20rem, 75vw);
+            .dropdown-item {
+                display: block;
+                padding: 0.375rem 0.6rem;
+                &:hover {
+                    border-radius: 0;
+                }
+            }
+        }
     }
 
     nav.level {

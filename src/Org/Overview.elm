@@ -1231,7 +1231,7 @@ subscriptions _ model =
     , Ports.pd Ports.lookupNodeFromJs (JD.list nodeDecoder) LogErr ChangeNodeLookup
     , Ports.reloadPathFromJs (always UpdatePath)
     ]
-        ++ (HelperBar.subscriptions |> List.map (\s -> Sub.map HelperBarMsg s))
+        ++ (HelperBar.subscriptions model.helperBar |> List.map (\s -> Sub.map HelperBarMsg s))
         ++ (Help.subscriptions |> List.map (\s -> Sub.map HelpMsg s))
         ++ (NTF.subscriptions model.tensionForm |> List.map (\s -> Sub.map NewTensionMsg s))
         ++ (ActionPanel.subscriptions model.actionPanel |> List.map (\s -> Sub.map ActionPanelMsg s))

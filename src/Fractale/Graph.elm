@@ -31,6 +31,7 @@ module Fractale.Graph exposing
     , getParents
     , getPath
     , getPathWithChildren
+    , getSubCircles
     , getTensionNode
     , isFreshOrga
     , isPinnedRecursivelyOn
@@ -115,6 +116,15 @@ getPathWithChildren lg =
 
         _ ->
             []
+
+
+{-| Direct sub-circles of the focus, sorted by name (roles are left out).
+-}
+getSubCircles : LocalGraph -> List EmitterOrReceiver
+getSubCircles lg =
+    lg.focus.children
+        |> List.filter (\c -> c.role_type == Nothing)
+        |> List.sortBy (.name >> String.toLower)
 
 
 getParent : LocalGraph -> Maybe String

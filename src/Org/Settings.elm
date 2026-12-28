@@ -2195,7 +2195,7 @@ subscriptions _ model =
     , Ports.cancelColorFromJs (always CloseColor)
     , Ports.avatarFile OnAvatarFile
     ]
-        ++ (HelperBar.subscriptions |> List.map (\s -> Sub.map HelperBarMsg s))
+        ++ (HelperBar.subscriptions model.helperBar |> List.map (\s -> Sub.map HelperBarMsg s))
         ++ (Help.subscriptions |> List.map (\s -> Sub.map HelpMsg s))
         ++ (NTF.subscriptions model.tensionForm |> List.map (\s -> Sub.map NewTensionMsg s))
         ++ (JoinOrga.subscriptions model.joinOrga |> List.map (\s -> Sub.map JoinOrgaMsg s))

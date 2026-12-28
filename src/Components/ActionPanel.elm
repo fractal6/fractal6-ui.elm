@@ -1124,7 +1124,8 @@ viewPanel op model =
                 Just ( a, b ) ->
                     attribute "style"
                         ("position:absolute; left:"
-                            ++ String.fromInt (a + 50)
+                            -- The menu extends to the left of this point: keep its 12rem on screen.
+                            ++ String.fromInt (max 200 (a + 50))
                             ++ "px;"
                             ++ "top:"
                             ++ String.fromInt (b + 25)

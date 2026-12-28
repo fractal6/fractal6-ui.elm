@@ -22,13 +22,13 @@
 module Components.HelperBar exposing (Msg(..), State, init, subscriptions, update, view)
 
 import Assets as A
+import Browser.Events as Events
 import Components.Out as O exposing (noOut, out0, out1)
-import Fractale.Graph exposing (getParent)
-import Fractale.Nameid exposing (nearestCircleid, nid2rootid, nid2type)
+import Fractale.Graph exposing (getParent, getSubCircles)
+import Fractale.Nameid exposing (nid2type)
 import Fractale.Routing exposing (FractalBaseRoute(..), NodeFocus, isProjectBaseUri, isTensionBaseUri, toLink)
 import Fractale.User exposing (UserState(..), getOrgaRoles, isPending)
 import Fractale.View exposing (counter, getAvatarOrga, viewRole, visibility2icon)
-import Generated.Route as Route exposing (toHref)
 import Html exposing (Html, a, div, i, li, nav, p, span, text, ul)
 import Html.Attributes exposing (attribute, class, classList, href, id, title)
 import Html.Events exposing (onClick)
@@ -44,6 +44,8 @@ import Session exposing (Apis, GlobalCmd(..), LabelSearchPanelOnClickAction(..),
 import String.Format as Format
 import Text as T
 import Utils.Bool exposing (ternary)
+import Utils.Bulma as B
+import Utils.DomEvents as Dom
 import Utils.Html exposing (showIf)
 import Utils.Maybe exposing (unwrap, unwrap2)
 
@@ -62,6 +64,7 @@ type alias Model =
     { rolesState : RolesState
     , focus : NodeFocus
     , panelTargetid : String -- role the action panel has been opened on
+    , isSubCirclesOpen : Bool
 
     -- Common
     , session : SessionCommon
@@ -81,6 +84,7 @@ initModel baseUri uriQuery focus session =
     { rolesState = Collapsed
     , focus = focus
     , panelTargetid = ""
+    , isSubCirclesOpen = False
 
     -- Common
     , session = session
@@ -123,6 +127,8 @@ type Msg
     | OnJoin
     | OnOpenPanel String String (Maybe ( Int, Int ))
     | OnToggleWatch
+    | OnToggleSubCircles
+    | OnCloseSubCircles
       -- Common
     | NoMsg
     | LogErr String
@@ -160,6 +166,12 @@ update_ apis message model =
         OnToggleWatch ->
             ( model, out1 [ DoToggleWatchOrga model.focus.rootnameid ] )
 
+        OnToggleSubCircles ->
+            ( { model | isSubCirclesOpen = not model.isSubCirclesOpen }, noOut )
+
+        OnCloseSubCircles ->
+            ( { model | isSubCirclesOpen = False }, noOut )
+
         -- Common
         NoMsg ->
             ( model, noOut )
@@ -175,10 +187,18 @@ update_ apis message model =
             ( { model | session = { session | user = LoggedIn uctx } }, noOut )
 
 
-subscriptions : List (Sub Msg)
-subscriptions =
+subscriptions : State -> List (Sub Msg)
+subscriptions (State model) =
     [ Ports.uctxPD Ports.loadUserCtxFromJs LogErr UpdateUctx
     ]
+        ++ (if model.isSubCirclesOpen then
+                [ Events.onMouseUp (Dom.outsideClickClose "subcircles-picker" OnCloseSubCircles)
+                , Events.onKeyDown (Dom.key "Escape" OnCloseSubCircles)
+                ]
+
+            else
+                []
+           )
 
 
 
@@ -214,7 +234,7 @@ view op (State model) =
 viewPathContextEmbed : Op -> Model -> Html Msg
 viewPathContextEmbed op model =
     nav [ class "level is-wrap" ]
-        [ div [ class "level-left" ] [ viewPath model.session.file_server_url model.baseUri model.uriQuery op.isRootArchived op.path_data ]
+        [ div [ class "level-left" ] [ viewPath op model ]
         ]
 
 
@@ -239,7 +259,7 @@ viewPathContext op model =
                 ( "icon-eye", T.watch, T.watchThisOrganisation )
     in
     nav [ class "level is-wrap" ]
-        [ div [ class "level-left" ] [ viewPath model.session.file_server_url model.baseUri model.uriQuery op.isRootArchived op.path_data ]
+        [ div [ class "level-left" ] [ viewPath op model ]
         , div [ class "level-right" ]
             [ case op.path_data of
                 Just _ ->
@@ -383,26 +403,36 @@ viewNavTabs op model =
         ]
 
 
-viewPath : String -> FractalBaseRoute -> Maybe String -> Bool -> Maybe LocalGraph -> Html Msg
-viewPath url baseUri uriQuery isRootArchived maybePath =
+viewPath : Op -> Model -> Html Msg
+viewPath op ({ baseUri } as model) =
     div
         [ class "breadcrumb has-succeeds-separator wrapped-container"
         , attribute "aria-label" "breadcrumbs"
         ]
     <|
-        case maybePath of
+        case op.path_data of
             Just g ->
                 let
                     q =
-                        uriQuery |> Maybe.map (\uq -> "?" ++ uq) |> Maybe.withDefault ""
+                        model.uriQuery |> Maybe.map (\uq -> "?" ++ uq) |> Maybe.withDefault ""
 
                     icon =
                         --span [ class "button-light", onClick OnToggleTreeMenu ] [ A.icon0 "icon-layers icon-lg" ]
-                        getAvatarOrga "orgaIcon mr-2" url (Maybe.andThen .avatar g.root) (A.icon0 "icon-layers icon-lg")
+                        getAvatarOrga "orgaIcon mr-2" model.session.file_server_url (Maybe.andThen .avatar g.root) (A.icon0 "icon-layers icon-lg")
 
                     archivedTag i =
-                        showIf (i == 0 && isRootArchived) <|
+                        showIf (i == 0 && op.isRootArchived) <|
                             span [ class "tag is-soft is-warning is-rounded mx-1" ] [ text T.archived ]
+
+                    -- Node actions need a user, and are left out of the embed view.
+                    openPanel nameid =
+                        if model.session.user == LoggedOut || model.session.viewMode == EmbedView then
+                            []
+
+                        else
+                            [ class "button-light px-1"
+                            , Dom.onClickPos (ternary op.isPanelOpen (\_ -> NoMsg) (OnOpenPanel "actionPanelHelper" nameid))
+                            ]
                 in
                 [ g.path
                     |> List.indexedMap
@@ -425,12 +455,12 @@ viewPath url baseUri uriQuery isRootArchived maybePath =
                                 li [ class "wrapped-container" ]
                                     [ ternary (i == 0) icon (text "")
                                     , a [ class "is-block is-wrapped has-text-weight-bold has-text-strong", href (toLink baseUri p.nameid [ getSourceTid p ] ++ q) ] [ text p.name ]
+                                    , viewSubCircles baseUri q model.isSubCirclesOpen g
                                     , archivedTag i
                                     , span
-                                        [ class ""
-                                        , title (T.thisThingIs |> Format.value (NodeType.toString (nid2type p.nameid)) |> Format.value (NodeVisibility.toString g.focus.visibility))
-                                        , href (toHref (Route.Tension_Dynamic_Dynamic_Action { param1 = nid2rootid p.nameid, param2 = getSourceTid p }))
-                                        ]
+                                        (title (T.thisThingIs |> Format.value (NodeType.toString (nid2type p.nameid)) |> Format.value (NodeVisibility.toString g.focus.visibility))
+                                            :: openPanel p.nameid
+                                        )
                                         [ A.icon (visibility2icon g.focus.visibility) ]
                                     ]
                         )
@@ -439,6 +469,41 @@ viewPath url baseUri uriQuery isRootArchived maybePath =
 
             Nothing ->
                 [ div [ class "ph-line is-1" ] [] ]
+
+
+{-| Shortcut to the direct sub-circles of the focused circle.
+-}
+viewSubCircles : FractalBaseRoute -> String -> Bool -> LocalGraph -> Html Msg
+viewSubCircles baseUri q isOpen path =
+    let
+        circles =
+            getSubCircles path
+
+        toCircle nameid =
+            if isTensionBaseUri baseUri then
+                -- Children carry no source tension to link to: land on their tensions list.
+                toLink TensionsBaseUri nameid []
+
+            else
+                toLink baseUri nameid [] ++ q
+    in
+    showIf (circles /= []) <|
+        span [ id "subcircles-picker", title (ternary isOpen "" T.goToSubCircle) ]
+            [ B.dropdownLightDefault
+                { dropdown_id = "subcircles-menu"
+                , isOpen = isOpen
+                , dropdown_cls = ""
+                , button_cls = ""
+                , button_html = span [ class "button-light pr-2" ] [ A.icon "icon-chevron-down" ]
+                , menu_cls = ""
+                , content_cls = ""
+                , content_html =
+                    circles
+                        |> List.map (\c -> a [ class "dropdown-item is-wrapped", href (toCircle c.nameid), title c.name ] [ A.icon "icon-git-branch mr-2", text c.name ])
+                        |> div []
+                , msg = OnToggleSubCircles
+                }
+            ]
 
 
 joinButton : Op -> Html Msg

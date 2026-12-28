@@ -4,7 +4,7 @@ import Components.ActionPanel as ActionPanel
 import Components.TreeMenu as TreeMenu
 import Dict
 import Expect
-import Fractale.Graph exposing (isFreshOrga, withDescendants)
+import Fractale.Graph exposing (getSubCircles, isFreshOrga, localGraphFromOrga, withDescendants)
 import Fractale.HotUpdate exposing (hotNodeMove)
 import Fractale.Nameid exposing (nid2eid, nodeIdCodec)
 import Fractale.Routing exposing (FractalBaseRoute(..), focusFromNameid)
@@ -84,6 +84,33 @@ withDescendantsTests =
             \_ ->
                 withDescendants [ "org#c1" ] NotAsked
                     |> Expect.equal [ "org#c1" ]
+        ]
+
+
+subCirclesTests : Test
+subCirclesTests =
+    let
+        node nameid name parentid role =
+            ( nameid, { initNode | nameid = nameid, name = name, parent = Just { nameid = parentid, source = Nothing }, role_type = role } )
+
+        nodes =
+            [ ( "org", { initNode | nameid = "org" } )
+            , node "org#a" "zeta" "org" Nothing
+            , node "org#b" "Alpha" "org" Nothing
+            , node "org#c" "nested" "org#a" Nothing
+            , node "org##@bob" "bob" "org" (Just RoleType.Peer)
+            ]
+                |> Dict.fromList
+                |> Success
+
+        subCircles nameid =
+            localGraphFromOrga nameid nodes |> Maybe.map (getSubCircles >> List.map .nameid)
+    in
+    describe "getSubCircles"
+        [ test "keeps the direct circles only, sorted by name" <|
+            \_ -> subCircles "org" |> Expect.equal (Just [ "org#b", "org#a" ])
+        , test "is empty on a leaf circle" <|
+            \_ -> subCircles "org#b" |> Expect.equal (Just [])
         ]
 
 

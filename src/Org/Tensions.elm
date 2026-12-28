@@ -1914,7 +1914,7 @@ subscriptions _ model =
             else
                 [ Events.onKeyUp (Dom.key "Escape" (OnCardClick Nothing)) ]
            )
-        ++ (HelperBar.subscriptions |> List.map (\s -> Sub.map HelperBarMsg s))
+        ++ (HelperBar.subscriptions model.helperBar |> List.map (\s -> Sub.map HelperBarMsg s))
         ++ (Help.subscriptions |> List.map (\s -> Sub.map HelpMsg s))
         ++ (NTF.subscriptions model.tensionForm |> List.map (\s -> Sub.map NewTensionMsg s))
         ++ (UserSearchPanel.subscriptions model.authorsPanel |> List.map (\s -> Sub.map UserSearchPanelMsg s))
